@@ -80,8 +80,10 @@ def route(line: str) -> Command | None:
     for pattern in _TIMER_PATTERNS:
         if m := pattern.fullmatch(text):
             name = m.group("name")
-            if name and _looks_like_sentence(name):
-                return None
+            if name:
+                name = _strip_article(name)  # so "cancel the pasta" finds it
+                if not name or _looks_like_sentence(name):
+                    return None
             return Command("timer", {"amount": m.group("amount"), "unit": m.group("unit"), "name": name})
 
     if m := re.fullmatch(r"add (.+)", text):

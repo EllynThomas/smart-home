@@ -62,3 +62,10 @@ def test_commands_match(line, expected):
 @pytest.mark.parametrize("line", GOES_TO_CLAUDE)
 def test_questions_go_to_claude(line):
     assert route(line) is None
+
+
+def test_timer_name_drops_article_so_cancel_matches():
+    # Final review I1: "the pasta" timer couldn't be cancelled with "cancel the pasta".
+    assert route("timer 5 min for the pasta").args["name"] == "pasta"
+    assert route("set a timer for 10 minutes for the rice").args["name"] == "rice"
+    assert route("cancel the pasta").args["name"] == "pasta"

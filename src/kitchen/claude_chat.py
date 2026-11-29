@@ -104,6 +104,8 @@ class ClaudeChat:
             return "I couldn't reach Claude — check the internet connection.", ""
         except anthropic.APIStatusError as e:
             return f"Claude returned an error ({e.status_code}). Try again in a moment.", ""
+        except anthropic.AnthropicError as e:
+            return f"Something went wrong talking to Claude ({e}).", ""
 
         # Only the question and final answer are remembered; tool chatter is dropped.
         keep = 2 * max(self.history_turns, 0)  # careful: list[-0:] keeps everything

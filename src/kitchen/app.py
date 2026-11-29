@@ -35,6 +35,14 @@ class KitchenApp:
         self.last_results: list[str] = []
         self.quitting = False
 
+    async def handle_safely(self, line: str) -> str:
+        """handle(), but one failed command never ends the app. If the MCP
+        server itself has died, the timer poller notices and exits."""
+        try:
+            return await self.handle(line)
+        except Exception as error:
+            return f"Sorry, that went wrong: {error}"
+
     async def handle(self, line: str) -> str:
         if not line.strip():
             return ""
@@ -109,7 +117,7 @@ async def _input_loop(app: KitchenApp) -> None:
             line = await session.prompt_async()
         except (EOFError, KeyboardInterrupt):  # Ctrl+D / Ctrl+C
             return
-        reply = await app.handle(line)
+        reply = await app.handle_safely(line)
         if reply:
             print(reply)
 

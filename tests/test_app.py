@@ -122,3 +122,15 @@ async def test_blank_line_does_nothing():
     app = KitchenApp(link, chat)
     assert await app.handle("   ") == ""
     assert chat.asked == [] and link.calls == []
+
+
+class BrokenLink(FakeLink):
+    async def call(self, tool, args=None):
+        raise RuntimeError("tool hiccup")
+
+
+async def test_one_failing_command_does_not_crash():
+    # Final review I3: an unexpected error used to end the whole app.
+    app = KitchenApp(BrokenLink(), None)
+    out = await app.handle_safely("list")
+    assert "went wrong" in out and "tool hiccup" in out

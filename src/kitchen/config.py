@@ -6,6 +6,10 @@ from pathlib import Path
 
 from dotenv import load_dotenv
 
+# src/kitchen/config.py -> the project folder. Relative paths are resolved
+# against this, so the fridge list is the same whichever folder you start in.
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
+
 
 @dataclass
 class Settings:
@@ -16,10 +20,13 @@ class Settings:
 
 
 def load_settings() -> Settings:
-    load_dotenv()
+    load_dotenv(PROJECT_ROOT / ".env")
+    db_path = Path(os.getenv("KITCHEN_DB_PATH", "data/pantry.db"))
+    if not db_path.is_absolute():
+        db_path = PROJECT_ROOT / db_path
     return Settings(
         api_key=os.getenv("ANTHROPIC_API_KEY") or None,
         model=os.getenv("KITCHEN_MODEL", "claude-haiku-5-5"),
-        db_path=Path(os.getenv("KITCHEN_DB_PATH", "data/pantry.db")),
+        db_path=db_path,
         history_turns=int(os.getenv("KITCHEN_HISTORY_TURNS", "3")),
     )

@@ -5,11 +5,10 @@ Each tool's docstring is the description Claude sees, so keep them short.
 """
 
 import logging
-import os
-from pathlib import Path
 
 from mcp.server.mcpserver import MCPServer
 
+from kitchen.config import load_settings
 from kitchen.pantry import PantryStore
 from kitchen.recipes import MealDB, RecipeServiceError
 from kitchen.timers import TimerManager, parse_duration
@@ -27,7 +26,7 @@ def pantry() -> PantryStore:
     # Created on first use, so importing this module never touches the disk.
     global _pantry
     if _pantry is None:
-        _pantry = PantryStore(Path(os.getenv("KITCHEN_DB_PATH", "data/pantry.db")))
+        _pantry = PantryStore(load_settings().db_path)
     return _pantry
 
 

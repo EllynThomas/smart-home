@@ -149,3 +149,15 @@ async def test_zero_history_turns_remembers_nothing():
     await chat.ask("first")
     await chat.ask("second")
     assert client.requests[1]["messages"] == [{"role": "user", "content": "second"}]
+
+
+async def test_other_anthropic_errors_give_friendly_message():
+    import anthropic
+
+    class ExplodingClient(FakeClient):
+        async def create(self, **kwargs):
+            raise anthropic.AnthropicError("unexpected response")
+
+    chat = ClaudeChat(ExplodingClient([]), "claude-haiku-5-5", TOOLS, FakeTools())
+    answer, meter = await chat.ask("hi")
+    assert "went wrong" in answer and meter == ""
