@@ -139,3 +139,19 @@ def test_rarer_ingredients_break_ties():
     ranked = rank_meals(hits, limit=3)
     assert [m.name for m in ranked][:2] == ["Zesty chicken pie", "Almond cake"]
     assert ranked[0].matched == ["milk", "chicken"]
+
+
+async def test_details_keeps_name_and_amount_apart():
+    meal = {
+        "idMeal": "1",
+        "strMeal": "Mash",
+        "strInstructions": "Mash it.",
+        "strIngredient1": "Floury Potatoes",
+        "strMeasure1": "800g",
+        "strIngredient2": "Salt",
+        "strMeasure2": "",
+    }
+    db = make_db(lambda request: httpx.Response(200, json={"meals": [meal]}))
+    details = await db.details("1")
+    assert details.parts == [("Floury Potatoes", "800g"), ("Salt", "")]
+    assert details.ingredients == ["800g Floury Potatoes", "Salt"]

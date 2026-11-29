@@ -26,6 +26,7 @@ class MealDetails:
     ingredients: list[str]
     instructions: str
     url: str
+    parts: list[tuple[str, str]]  # (name, amount), e.g. ("Floury Potatoes", "800g")
 
 
 def rank_meals(hits: dict[str, list[tuple[str, str]]], limit: int) -> list[MealSummary]:
@@ -74,18 +75,20 @@ class MealDB:
         if not meals:
             return None
         meal = meals[0]
-        ingredients = []
+        ingredients, parts = [], []
         for n in range(1, 21):
             ingredient = (meal.get(f"strIngredient{n}") or "").strip()
             measure = (meal.get(f"strMeasure{n}") or "").strip()
             if ingredient:
                 ingredients.append(f"{measure} {ingredient}".strip())
+                parts.append((ingredient, measure))
         return MealDetails(
             id=meal["idMeal"],
             name=meal["strMeal"],
             ingredients=ingredients,
             instructions=meal.get("strInstructions") or "",
             url=f"https://www.themealdb.com/meal/{meal['idMeal']}",
+            parts=parts,
         )
 
     async def from_pantry(self, items: list[str], limit: int = 5) -> list[MealSummary]:
