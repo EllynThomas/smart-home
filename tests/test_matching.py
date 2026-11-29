@@ -37,3 +37,55 @@ def test_missing_keeps_order_and_dedupes():
 
 def test_staples_cover_one_way_only():
     assert missing_for(["Tomatoes", "Garlic clove"], [], staples=["tomato puree", "garlic"]) == ["Tomatoes"]
+
+
+@pytest.mark.parametrize("fridge, ingredient", [
+    ("creme fraiche", "Crème Fraîche"),
+    ("jalapeno", "Jalapeño"),
+    ("chilli", "Red Chillies"),
+    ("chili", "chillies"),
+    ("aubergine", "Eggplant"),
+    ("courgettes", "zucchini"),
+    ("coriander", "fresh cilantro"),
+    ("spring onions", "Scallions"),
+    ("spring onion", "green onions"),
+    ("prawns", "shrimp"),
+    ("rocket", "arugula"),
+    ("chickpeas", "garbanzo beans"),
+    ("beef mince", "ground beef"),
+    ("yogurt", "Greek yoghurt"),
+    ("double cream", "heavy cream"),
+    ("plain flour", "all-purpose flour"),
+    ("cornflour", "cornstarch"),
+])
+def test_accents_and_alternate_names_match(fridge, ingredient):
+    assert missing_for([ingredient], [fridge]) == []
+
+
+@pytest.mark.parametrize("ingredient", ["Chicken stock", "beef broth", "stock cube", "vegetable bouillon"])
+def test_stock_staple_covers_any_stock(ingredient):
+    assert missing_for([ingredient], [], staples=["stock cubes"]) == []
+
+
+@pytest.mark.parametrize("ingredient", [
+    "sunflower oil", "Canola Oil", "rapeseed oil", "corn oil", "oil", "cooking oil", "neutral oil",
+])
+def test_neutral_oils_are_one_staple(ingredient):
+    assert missing_for([ingredient], [], staples=["vegetable oil"]) == []
+
+
+@pytest.mark.parametrize("ingredient", ["sesame oil", "peanut oil", "olive oil", "chilli oil"])
+def test_flavoured_oils_are_not_neutral(ingredient):
+    assert missing_for([ingredient], [], staples=["vegetable oil"]) == [ingredient]
+
+
+@pytest.mark.parametrize("ingredient", [
+    "corn flour", "Cornflour", "cornstarch", "GF flour", "gluten-free flour", "self-raising flour",
+    "all-purpose flour", "strong white bread flour", "wholemeal flour", "flour", "00 flour",
+])
+def test_all_flours_are_one_staple(ingredient):
+    assert missing_for([ingredient], [], staples=["plain flour"]) == []
+
+
+def test_flour_tortillas_are_not_flour():
+    assert missing_for(["flour tortillas"], [], staples=["plain flour"]) == ["flour tortillas"]

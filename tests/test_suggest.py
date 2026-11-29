@@ -117,9 +117,9 @@ async def test_nothing_found(tmp_path):
 
 def test_staples_do_not_cover_real_ingredients(tmp_path):
     book = make_book(tmp_path)
-    book.add("Tomato salad", ings("Tomatoes", "Olives", "Garlic clove", "Sea salt"), "Toss.")
+    book.add("Tomato salad", ings("Lettuce", "Tomatoes", "Olives", "Garlic clove", "Sea salt"), "Toss.")
     staples = ["tomato puree", "olive oil", "garlic", "salt"]
-    [(recipe, missing)] = book_matches(book.list_all(), [], staples)
+    [(recipe, missing)] = book_matches(book.list_all(), ["lettuce"], staples)
     assert missing == ["Tomatoes", "Olives"]
 
 
@@ -128,3 +128,11 @@ def test_fridge_items_still_match_both_ways(tmp_path):
     book.add("Peppers", ings("pepper"), "Roast.")
     [(recipe, missing)] = book_matches(book.list_all(), ["red pepper"], [])
     assert missing == []
+
+
+def test_recipe_missing_things_needs_a_fridge_ingredient(tmp_path):
+    book = make_book(tmp_path)
+    book.add("Omelette", ings("eggs", "milk", "cheese", "salt"), "Whisk.")
+    book.add("Garlic oil", ings("garlic", "olive oil"), "Warm.")
+    assert [r.name for r, _ in book_matches(book.list_all(), [], STAPLES)] == ["Garlic oil"]
+    assert [r.name for r, _ in book_matches(book.list_all(), ["eggs"], STAPLES)] == ["Garlic oil", "Omelette"]

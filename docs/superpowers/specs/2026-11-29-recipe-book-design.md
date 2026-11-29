@@ -103,6 +103,24 @@ ingredient (`garlic` covers `garlic clove`; `tomato puree` does not cover
 `tomatoes`, `olive oil` does not cover `olives`). Added after the final
 review: the two-way rule let default staples cover real ingredients.
 
+Decided by the owner after the review:
+
+- Accents never matter (`crème fraîche` = `creme fraiche`).
+- Alternative spellings and names are the same ingredient (`chilli` /
+  `chili` / `chillies`, `eggplant` = `aubergine`, `scallions` = `spring
+  onions`, `ground beef` = `beef mince`, and so on; the list is
+  `ALIASES` in `matching.py`).
+- Stock in any form is stock: `stock cubes`, `chicken stock`, `beef broth`,
+  `bouillon`.
+- Neutral oils are one oil (vegetable, sunflower, canola, rapeseed, corn,
+  "cooking oil", plain "oil"); sesame, peanut, olive and chilli oil are not.
+- Every flour is the same flour (plain, self-raising, GF, cornflour,
+  cornstarch, bread flour, ...), but not things made from it
+  (`flour tortillas`).
+- A book recipe that is missing anything is only shown if at least one of
+  its ingredients is on the fridge list. A recipe you can make right now
+  (for example staples only) is always shown.
+
 Shown: recipes with 0 to 3 missing. Order: fewest missing first, then most
 recently made, then A to Z.
 

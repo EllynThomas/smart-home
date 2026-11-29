@@ -4,7 +4,7 @@ Each line ends with an id for code, not people: [book:<n>] or [meal:<id>].
 """
 
 from kitchen.book import BookRecipe, RecipeBook
-from kitchen.matching import missing_for
+from kitchen.matching import missing_for, uses_any
 from kitchen.recipes import MealDB, RecipeServiceError
 
 RECIPES_DOWN = "Couldn't reach TheMealDB — try again in a moment."
@@ -15,12 +15,14 @@ NOTHING_FOUND = "No recipes found for what's on your fridge list."
 def book_matches(
     recipes: list[BookRecipe], fridge: list[str], staples: list[str] = (), max_missing: int = 3
 ) -> list[tuple[BookRecipe, list[str]]]:
-    """Book recipes missing at most max_missing ingredients: fewest missing
+    """Book recipes you can make now, or that are missing at most max_missing
+    ingredients and use at least one thing from the fridge. Fewest missing
     first, then most recently made (never made last), then A to Z."""
     found = []
     for recipe in recipes:
-        missing = missing_for([i.name for i in recipe.ingredients], fridge, staples)
-        if len(missing) <= max_missing:
+        names = [i.name for i in recipe.ingredients]
+        missing = missing_for(names, fridge, staples)
+        if not missing or (len(missing) <= max_missing and uses_any(names, fridge)):
             found.append((recipe, missing))
     found.sort(key=lambda rm: rm[0].name.lower())
     found.sort(key=lambda rm: rm[0].last_made or "", reverse=True)
