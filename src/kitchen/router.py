@@ -1,0 +1,107 @@
+"""Rule-based router: plain kitchen commands are handled for free; anything
+else returns None and goes to Claude.
+
+When in doubt, send it to Claude. A missed command costs a few tokens (Claude
+can still use the kitchen tools); a stolen question does the wrong thing.
+Routing never depends on punctuation, because voice input often has none.
+"""
+
+import re
+from dataclasses import dataclass, field
+
+
+@dataclass
+class Command:
+    kind: str
+    args: dict = field(default_factory=dict)
+
+
+# Words that show up in sentences/questions but not in fridge items or timer
+# names. If the rest of an add/remove/cancel line has one, it goes to Claude.
+SENTENCE_WORDS = {
+    "to", "into", "from", "in", "on", "with", "is", "are", "it", "ok", "okay",
+    "should", "can", "could", "would", "will", "how", "why", "what", "when",
+    "where", "does", "do", "did", "i", "that", "this", "if", "my",
+}
+
+_UNIT = r"s|secs?|seconds?|m|mins?|minutes?|h|hrs?|hours?"
+_NUM = r"\d+(?:\.\d+)?"
+
+_FIXED = {
+    "list": "list", "fridge": "list", "whats in my fridge": "list",
+    "whats in the fridge": "list",
+    "timers": "timers",
+    "recipes": "recipes", "what can i make": "recipes",
+    "new": "new", "help": "help", "quit": "quit", "exit": "quit",
+}
+
+_TIMER_PATTERNS = [
+    # timer 10 min pasta
+    re.compile(rf"timer (?P<amount>{_NUM}) ?(?P<unit>{_UNIT})(?: (?:for )?(?P<name>.+))?"),
+    # set a 5 minute timer for rice
+    re.compile(rf"(?:set )?(?:a )?(?P<amount>{_NUM}) ?(?P<unit>{_UNIT}) timer(?: for (?P<name>.+))?"),
+    # set a timer for 10 minutes (for pasta)
+    re.compile(rf"(?:set )?(?:a )?timer for (?P<amount>{_NUM}) ?(?P<unit>{_UNIT})(?: for (?P<name>.+))?"),
+]
+
+
+def _normalise(line: str) -> str:
+    line = line.lower().replace("’", "").replace("'", "")
+    line = re.sub(r"(?<!\d)\.|\.(?!\d)", " ", line)  # keep 1.5, drop full stops
+    line = re.sub(r"[?!;:\"()]", " ", line)
+    line = re.sub(r"\s*,\s*", ", ", line)
+    return " ".join(line.split()).strip(" ,")
+
+
+def _looks_like_sentence(text: str) -> bool:
+    return any(word in SENTENCE_WORDS for word in re.findall(r"[a-z]+", text))
+
+
+def _strip_article(text: str) -> str:
+    return re.sub(r"^(?:the|some|a|an) ", "", text).strip()
+
+
+def _split_items(text: str) -> list[str]:
+    parts = re.split(r",|\band\b", text)
+    return [item for item in (_strip_article(p.strip()) for p in parts) if item]
+
+
+def route(line: str) -> Command | None:
+    text = _normalise(line)
+    if not text:
+        return None
+
+    if text in _FIXED:
+        return Command(_FIXED[text], {})
+
+    if m := re.fullmatch(r"recipe (?:number )?(\d+)", text):
+        return Command("recipe", {"n": int(m.group(1))})
+
+    for pattern in _TIMER_PATTERNS:
+        if m := pattern.fullmatch(text):
+            name = m.group("name")
+            if name and _looks_like_sentence(name):
+                return None
+            return Command("timer", {"amount": m.group("amount"), "unit": m.group("unit"), "name": name})
+
+    if m := re.fullmatch(r"add (.+)", text):
+        if _looks_like_sentence(m.group(1)):
+            return None
+        items = _split_items(m.group(1))
+        return Command("add", {"items": items}) if items else None
+
+    if m := re.fullmatch(r"(?:remove|used(?: up)?) (.+)", text):
+        item = _strip_article(m.group(1))
+        if not item or _looks_like_sentence(item):
+            return None
+        return Command("remove", {"item": item})
+
+    if m := re.fullmatch(r"cancel (.+)", text):
+        name = _strip_article(m.group(1))
+        if not re.fullmatch(r"timer \d+", name):
+            name = re.sub(r" timer$", "", name)
+        if not name or _looks_like_sentence(name):
+            return None
+        return Command("cancel", {"name": name})
+
+    return None

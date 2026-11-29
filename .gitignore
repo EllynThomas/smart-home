@@ -27,3 +27,6 @@ data/
 
 # Plan progress notes
 .superpowers/
+
+# Playwright MCP screenshots/logs
+.playwright-mcp/

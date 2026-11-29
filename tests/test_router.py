@@ -1,0 +1,64 @@
+"""The router must never steal a question meant for Claude.
+
+Later the input will come from speech-to-text, which often has no
+punctuation, so routing must not depend on '?' or other punctuation.
+"""
+
+import pytest
+
+from kitchen.router import Command, route
+
+MATCHES = [
+    ("add milk, eggs and bread", Command("add", {"items": ["milk", "eggs", "bread"]})),
+    ("Add milk eggs and bread.", Command("add", {"items": ["milk eggs", "bread"]})),
+    ("add some flour", Command("add", {"items": ["flour"]})),
+    ("remove milk", Command("remove", {"item": "milk"})),
+    ("used the eggs", Command("remove", {"item": "eggs"})),
+    ("list", Command("list", {})),
+    ("fridge", Command("list", {})),
+    ("what's in my fridge?", Command("list", {})),
+    ("whats in my fridge", Command("list", {})),
+    ("timer 10 min pasta", Command("timer", {"amount": "10", "unit": "min", "name": "pasta"})),
+    ("set a 5 minute timer for rice", Command("timer", {"amount": "5", "unit": "minute", "name": "rice"})),
+    ("set a timer for 10 minutes", Command("timer", {"amount": "10", "unit": "minutes", "name": None})),
+    ("timer 90 sec", Command("timer", {"amount": "90", "unit": "sec", "name": None})),
+    ("timer 1.5 min", Command("timer", {"amount": "1.5", "unit": "min", "name": None})),
+    ("timers", Command("timers", {})),
+    ("cancel pasta", Command("cancel", {"name": "pasta"})),
+    ("cancel the pasta timer", Command("cancel", {"name": "pasta"})),
+    ("cancel timer 1", Command("cancel", {"name": "timer 1"})),
+    ("recipes", Command("recipes", {})),
+    ("what can I make?", Command("recipes", {})),
+    ("what can I make", Command("recipes", {})),
+    ("recipe 2", Command("recipe", {"n": 2})),
+    ("new", Command("new", {})),
+    ("help", Command("help", {})),
+    ("quit", Command("quit", {})),
+    ("exit", Command("quit", {})),
+]
+
+GOES_TO_CLAUDE = [
+    "add salt to soup, is that ok?",
+    "add salt to soup is that ok",
+    "add a pinch of salt to the soup",
+    "what can I make with tofu?",
+    "what can I make with tofu",
+    "how long do I boil an egg",
+    "remove the skin from salmon how?",
+    "remove the skin from salmon how",
+    "cancel my order how do I do that",
+    "timer",
+    "list the planets",
+    "",
+    "   ",
+]
+
+
+@pytest.mark.parametrize("line, expected", MATCHES)
+def test_commands_match(line, expected):
+    assert route(line) == expected
+
+
+@pytest.mark.parametrize("line", GOES_TO_CLAUDE)
+def test_questions_go_to_claude(line):
+    assert route(line) is None
