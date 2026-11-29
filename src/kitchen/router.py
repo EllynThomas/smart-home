@@ -33,7 +33,16 @@ _FIXED = {
     "timers": "timers",
     "recipes": "recipes", "what can i make": "recipes",
     "new": "new", "help": "help", "quit": "quit", "exit": "quit",
+    "book": "book", "recipe book": "book", "my recipes": "book",
+    "staples": "staples",
 }
+
+# "save 3", "i made number 2", "remove recipe 4": act on line N of the last list.
+_NUMBERED = [
+    (re.compile(r"save (?:recipe )?(?:number )?(\d+)"), "save"),
+    (re.compile(r"(?:i )?made (?:recipe )?(?:number )?(\d+)"), "made"),
+    (re.compile(r"(?:delete|remove) recipe (?:number )?(\d+)"), "delete_recipe"),
+]
 
 _TIMER_PATTERNS = [
     # timer 10 min pasta
@@ -76,6 +85,23 @@ def route(line: str) -> Command | None:
 
     if m := re.fullmatch(r"recipe (?:number )?(\d+)", text):
         return Command("recipe", {"n": int(m.group(1))})
+
+    for pattern, kind in _NUMBERED:
+        if m := pattern.fullmatch(text):
+            return Command(kind, {"n": int(m.group(1))})
+
+    # Before the fridge-list add/remove, which would otherwise take these.
+    if m := re.fullmatch(r"add staples? (.+)", text):
+        if _looks_like_sentence(m.group(1)):
+            return None
+        items = _split_items(m.group(1))
+        return Command("staple_add", {"items": items}) if items else None
+
+    if m := re.fullmatch(r"remove staples? (.+)", text):
+        item = _strip_article(m.group(1))
+        if not item or _looks_like_sentence(item):
+            return None
+        return Command("staple_remove", {"item": item})
 
     for pattern in _TIMER_PATTERNS:
         if m := pattern.fullmatch(text):

@@ -35,6 +35,20 @@ MATCHES = [
     ("help", Command("help", {})),
     ("quit", Command("quit", {})),
     ("exit", Command("quit", {})),
+    ("book", Command("book", {})),
+    ("recipe book", Command("book", {})),
+    ("my recipes", Command("book", {})),
+    ("save 3", Command("save", {"n": 3})),
+    ("save recipe 3", Command("save", {"n": 3})),
+    ("made 2", Command("made", {"n": 2})),
+    ("I made 2", Command("made", {"n": 2})),
+    ("I made number 2.", Command("made", {"n": 2})),
+    ("delete recipe 4", Command("delete_recipe", {"n": 4})),
+    ("remove recipe 4", Command("delete_recipe", {"n": 4})),
+    ("staples", Command("staples", {})),
+    ("add staple rice", Command("staple_add", {"items": ["rice"]})),
+    ("add staples rice and pasta", Command("staple_add", {"items": ["rice", "pasta"]})),
+    ("remove staple soy sauce", Command("staple_remove", {"item": "soy sauce"})),
 ]
 
 GOES_TO_CLAUDE = [
@@ -49,6 +63,10 @@ GOES_TO_CLAUDE = [
     "cancel my order how do I do that",
     "timer",
     "list the planets",
+    "save me some time",
+    "i made a cake what now",
+    "remove recipe from my book how",
+    "add staple foods to my diet",
     "",
     "   ",
 ]
