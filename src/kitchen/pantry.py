@@ -20,7 +20,7 @@ class PantryStore:
     def _connect(self):
         # A fresh connection per operation, closed straight after, so the file
         # is never left locked (matters on Windows and for the MCP server).
-        return _Connection(self.db_path)
+        return Connection(self.db_path)
 
     def add(self, items: list[str]) -> list[str]:
         """Add items; return the names that were actually new."""
@@ -46,7 +46,7 @@ class PantryStore:
         return [name for (name,) in rows]
 
 
-class _Connection:
+class Connection:
     """Open, commit on success, always close."""
 
     def __init__(self, path: Path):
