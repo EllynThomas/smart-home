@@ -4,6 +4,7 @@ Run with `python -m kitchen.mcp_server` (speaks MCP over stdin/stdout).
 Each tool's docstring is the description Claude sees, so keep them short.
 """
 
+import logging
 import os
 from pathlib import Path
 
@@ -134,6 +135,11 @@ async def recipe_details(meal_id: str) -> str:
 
 def main() -> None:
     mcp.run(transport="stdio")
+
+
+# httpx logs every request at INFO; the server's stderr shows up in the
+# app's terminal, so keep it to warnings.
+logging.getLogger("httpx").setLevel(logging.WARNING)
 
 
 if __name__ == "__main__":
