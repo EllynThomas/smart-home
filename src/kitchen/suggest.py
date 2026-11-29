@@ -13,13 +13,13 @@ NOTHING_FOUND = "No recipes found for what's on your fridge list."
 
 
 def book_matches(
-    recipes: list[BookRecipe], available: list[str], max_missing: int = 3
+    recipes: list[BookRecipe], fridge: list[str], staples: list[str] = (), max_missing: int = 3
 ) -> list[tuple[BookRecipe, list[str]]]:
     """Book recipes missing at most max_missing ingredients: fewest missing
     first, then most recently made (never made last), then A to Z."""
     found = []
     for recipe in recipes:
-        missing = missing_for([i.name for i in recipe.ingredients], available)
+        missing = missing_for([i.name for i in recipe.ingredients], fridge, staples)
         if len(missing) <= max_missing:
             found.append((recipe, missing))
     found.sort(key=lambda rm: rm[0].name.lower())
@@ -32,7 +32,7 @@ async def suggestions(
     book: RecipeBook, fridge: list[str], staples: list[str], meals: MealDB, limit: int = 5
 ) -> str:
     recipes = book.list_all()
-    matches = book_matches(recipes, fridge + staples)
+    matches = book_matches(recipes, fridge, staples)
     lines: list[str] = []
     if matches:
         lines.append("From your recipe book:")

@@ -34,12 +34,25 @@ def covers(a: str, b: str) -> bool:
     return bool(wa and wb) and (wa <= wb or wb <= wa)
 
 
-def missing_for(ingredients: list[str], available: list[str]) -> list[str]:
-    """Ingredient names (as given, stripped) that nothing available covers."""
+def contains(staple: str, ingredient: str) -> bool:
+    """One-way: every word of the staple is in the ingredient. Staple
+    "garlic" covers "garlic clove", but "tomato puree" never covers "tomatoes"."""
+    ws = ingredient_words(staple)
+    return bool(ws) and ws <= ingredient_words(ingredient)
+
+
+def missing_for(
+    ingredients: list[str], available: list[str], staples: list[str] = ()
+) -> list[str]:
+    """Ingredient names (as given, stripped) that no fridge item covers (either
+    way) and no staple covers (one way only)."""
     missing: dict[str, str] = {}
     for name in ingredients:
         name = name.strip()
         key = normalise(name)
-        if key and key not in missing and not any(covers(name, a) for a in available):
-            missing[key] = name
+        if not key or key in missing:
+            continue
+        if any(covers(name, a) for a in available) or any(contains(s, name) for s in staples):
+            continue
+        missing[key] = name
     return list(missing.values())

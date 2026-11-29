@@ -33,3 +33,7 @@ def test_missing_keeps_order_and_dedupes():
         "Cabbage",
         "Spring Onions",
     ]
+
+
+def test_staples_cover_one_way_only():
+    assert missing_for(["Tomatoes", "Garlic clove"], [], staples=["tomato puree", "garlic"]) == ["Tomatoes"]

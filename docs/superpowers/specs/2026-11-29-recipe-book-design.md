@@ -96,8 +96,12 @@ if one's words are all contained in the other's. So fridge `potato` covers
 `floury potatoes`; staple `garlic` covers `garlic clove`; fridge `chicken`
 does not cover `beef`. Known looseness, accepted for now because a false
 "you can make this" is cheap (the owner sees the ingredient list):
-fridge `milk` covers `coconut milk`, `butter` covers `peanut butter`, and
-staple `black pepper` covers an ingredient listed only as `pepper`.
+fridge `milk` covers `coconut milk`, `butter` covers `peanut butter`.
+
+Staples match one way only: every word of the staple must be in the
+ingredient (`garlic` covers `garlic clove`; `tomato puree` does not cover
+`tomatoes`, `olive oil` does not cover `olives`). Added after the final
+review: the two-way rule let default staples cover real ingredients.
 
 Shown: recipes with 0 to 3 missing. Order: fewest missing first, then most
 recently made, then A to Z.

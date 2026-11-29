@@ -113,3 +113,18 @@ async def test_empty_everything(tmp_path):
 
 async def test_nothing_found(tmp_path):
     assert await suggestions(make_book(tmp_path), ["unicorn"], STAPLES, mealdb({})) == NOTHING_FOUND
+
+
+def test_staples_do_not_cover_real_ingredients(tmp_path):
+    book = make_book(tmp_path)
+    book.add("Tomato salad", ings("Tomatoes", "Olives", "Garlic clove", "Sea salt"), "Toss.")
+    staples = ["tomato puree", "olive oil", "garlic", "salt"]
+    [(recipe, missing)] = book_matches(book.list_all(), [], staples)
+    assert missing == ["Tomatoes", "Olives"]
+
+
+def test_fridge_items_still_match_both_ways(tmp_path):
+    book = make_book(tmp_path)
+    book.add("Peppers", ings("pepper"), "Roast.")
+    [(recipe, missing)] = book_matches(book.list_all(), ["red pepper"], [])
+    assert missing == []

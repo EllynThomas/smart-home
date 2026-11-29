@@ -67,6 +67,12 @@ GOES_TO_CLAUDE = [
     "i made a cake what now",
     "remove recipe from my book how",
     "add staple foods to my diet",
+    "remove recipe lasagne",
+    "remove the lasagne recipe",
+    "add lasagne recipe",
+    "add recipe for lasagne",
+    "add staples",
+    "used up the staples",
     "",
     "   ",
 ]

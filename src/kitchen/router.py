@@ -24,6 +24,14 @@ SENTENCE_WORDS = {
     "where", "does", "do", "did", "i", "that", "this", "if", "my",
 }
 
+# An add/remove line about the recipe book or staples isn't a fridge item;
+# the exact commands are matched earlier, so anything else goes to Claude.
+BOOK_WORDS = {"recipe", "recipes", "staple", "staples"}
+
+
+def _about_book(text: str) -> bool:
+    return any(word in BOOK_WORDS for word in re.findall(r"[a-z]+", text))
+
 _UNIT = r"s|secs?|seconds?|m|mins?|minutes?|h|hrs?|hours?"
 _NUM = r"\d+(?:\.\d+)?"
 
@@ -113,14 +121,14 @@ def route(line: str) -> Command | None:
             return Command("timer", {"amount": m.group("amount"), "unit": m.group("unit"), "name": name})
 
     if m := re.fullmatch(r"add (.+)", text):
-        if _looks_like_sentence(m.group(1)):
+        if _looks_like_sentence(m.group(1)) or _about_book(m.group(1)):
             return None
         items = _split_items(m.group(1))
         return Command("add", {"items": items}) if items else None
 
     if m := re.fullmatch(r"(?:remove|used(?: up)?) (.+)", text):
         item = _strip_article(m.group(1))
-        if not item or _looks_like_sentence(item):
+        if not item or _looks_like_sentence(item) or _about_book(item):
             return None
         return Command("remove", {"item": item})
 

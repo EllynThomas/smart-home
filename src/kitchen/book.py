@@ -45,7 +45,7 @@ class RecipeBook:
             conn.executescript(
                 """
                 CREATE TABLE IF NOT EXISTS book_recipes (
-                    id INTEGER PRIMARY KEY,
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,  -- never reuse: old listings hold ids
                     name TEXT NOT NULL,
                     name_key TEXT NOT NULL UNIQUE,
                     method TEXT NOT NULL,

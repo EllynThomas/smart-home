@@ -94,3 +94,13 @@ def test_staples_add_dedupes(tmp_path):
     staples = StapleStore(tmp_path / "pantry.db")
     assert staples.add(["Rice", " rice ", "salt"]) == ["rice"]
     assert staples.remove("unicorn") is False
+
+
+def test_ids_never_reused_after_delete(tmp_path):
+    book = RecipeBook(tmp_path / "pantry.db")
+    book.add("Toast", [Ingredient("bread")], "Toast.")
+    newest = book.add("Lasagne", LASAGNE, "Bake.")
+    book.delete(newest.id)
+    again = book.add("Colcannon", [Ingredient("cabbage")], "Mash.")
+    assert again.id != newest.id
+    assert book.get(newest.id) is None
