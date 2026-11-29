@@ -46,8 +46,10 @@ def pantry_add(items: list[str]) -> str:
     """Add items to the fridge list."""
     added = pantry().add(items)
     already = [n for n in dict.fromkeys(normalise(i) for i in items) if n and n not in added]
+    if not added and not already:
+        return "Nothing to add."
     if not added:
-        return "Those are already on your fridge list."
+        return f"Already on your fridge list: {', '.join(already)}."
     reply = f"Added: {', '.join(added)}."
     if already:
         reply += f" Already on your list: {', '.join(already)}."

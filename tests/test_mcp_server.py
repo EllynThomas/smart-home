@@ -55,3 +55,16 @@ async def test_add_reports_items_already_on_list():
         await link.call("pantry_add", {"items": ["eggs"]})
         reply = await link.call("pantry_add", {"items": ["Milk", "Eggs"]})
     assert reply == "Added: milk. Already on your list: eggs."
+
+
+async def test_add_names_items_when_all_already_on_list():
+    async with KitchenLink() as link:
+        await link.call("pantry_add", {"items": ["milk", "eggs"]})
+        reply = await link.call("pantry_add", {"items": ["Milk", "eggs"]})
+    assert reply == "Already on your fridge list: milk, eggs."
+
+
+async def test_add_nothing():
+    async with KitchenLink() as link:
+        reply = await link.call("pantry_add", {"items": ["  "]})
+    assert reply == "Nothing to add."
