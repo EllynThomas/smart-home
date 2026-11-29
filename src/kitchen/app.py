@@ -22,10 +22,21 @@ Plain commands (free, no AI):
   timer 10 min pasta           set a timer for 5 minutes
   timers                       cancel pasta
   recipes / what can I make    recipe 2   (details for result 2)
+  book  (your recipe book)     save 2     made 2     remove recipe 2
+  staples                      add staple rice       remove staple rice
   new   (forget the chat)      help       quit / exit
+Ask Claude to add or change your own recipes.
 Anything else is a question for Claude (shows a token count)."""
 
-_RECIPE_ID = re.compile(r"\s*\[(\w+)\]\s*$")
+_RECIPE_ID = re.compile(r"\s*\[([\w:]+)\]\s*$")
+
+# Numbered commands: the tool each one calls with the chosen recipe's id.
+_RECIPE_TOOLS = {
+    "recipe": "recipe_details",
+    "save": "book_save",
+    "made": "book_made",
+    "delete_recipe": "book_delete",
+}
 
 
 class KitchenApp:
@@ -71,9 +82,20 @@ class KitchenApp:
             case "cancel":
                 return await self.link.call("timer_cancel", {"name": args["name"]})
             case "recipes":
-                return await self._recipes()
-            case "recipe":
-                return await self._recipe(args["n"])
+                return await self._listing(
+                    "recipes_from_pantry",
+                    "Type 'recipe <number>' for the full recipe, 'save <number>' to keep one.",
+                )
+            case "book":
+                return await self._listing("book_list", "Type 'recipe <number>' for the full recipe.")
+            case "recipe" | "save" | "made" | "delete_recipe":
+                return await self._numbered(_RECIPE_TOOLS[command.kind], args["n"])
+            case "staples":
+                return await self.link.call("staples_list")
+            case "staple_add":
+                return await self.link.call("staples_add", {"items": args["items"]})
+            case "staple_remove":
+                return await self.link.call("staples_remove", {"item": args["item"]})
             case "new":
                 if self.chat:
                     self.chat.reset()
@@ -85,8 +107,9 @@ class KitchenApp:
                 return "Bye!"
         return HELP_TEXT
 
-    async def _recipes(self) -> str:
-        text = await self.link.call("recipes_from_pantry")
+    async def _listing(self, tool: str, footer: str) -> str:
+        """Show a numbered list from a tool, remembering each line's id."""
+        text = await self.link.call(tool)
         ids, shown = [], []
         for line in text.splitlines():
             if m := _RECIPE_ID.search(line):
@@ -95,15 +118,16 @@ class KitchenApp:
             shown.append(line)
         self.last_results = ids
         if ids:
-            shown.append("Type 'recipe <number>' for the full recipe.")
+            shown.append(footer)
         return "\n".join(shown)
 
-    async def _recipe(self, n: int) -> str:
+    async def _numbered(self, tool: str, n: int) -> str:
+        """Call a tool on line n of the last list."""
         if not self.last_results:
-            return "No recipe list yet — type 'recipes' first."
+            return "No recipe list yet — type 'recipes' or 'book' first."
         if not 1 <= n <= len(self.last_results):
             return f"No recipe {n} — pick 1 to {len(self.last_results)}, or run 'recipes' again."
-        return await self.link.call("recipe_details", {"meal_id": self.last_results[n - 1]})
+        return await self.link.call(tool, {"recipe_id": self.last_results[n - 1]})
 
     async def check_timers(self) -> str | None:
         finished = await self.link.call("timer_check_expired")

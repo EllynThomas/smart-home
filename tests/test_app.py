@@ -26,7 +26,15 @@ class FakeChat:
         self.reset_called = True
 
 
-RECIPES = "1. Chicken Curry (uses: chicken) [111]\n2. Fried Rice (uses: rice) [222]"
+RECIPES = "1. Chicken Curry (uses: chicken) [meal:111]\n2. Fried Rice (uses: rice) [meal:222]"
+MIXED = (
+    "From your recipe book:\n"
+    "1. Mum's lasagne [book:7]\n"
+    "2. Colcannon (missing: cabbage) [book:3]\n"
+    "New ideas:\n"
+    "3. Mustard champ (uses: butter) [meal:52]"
+)
+BOOK = "1. Colcannon [book:3]\n2. Mum's lasagne [book:7]"
 
 
 async def test_plain_command_skips_claude():
@@ -57,7 +65,7 @@ async def test_recipe_number_flow():
     shown = await app.handle("recipes")
     assert "Fried Rice" in shown
     await app.handle("recipe 2")
-    assert link.calls[-1] == ("recipe_details", {"meal_id": "222"})
+    assert link.calls[-1] == ("recipe_details", {"recipe_id": "meal:222"})
 
 
 async def test_recipe_number_out_of_range():
@@ -134,3 +142,82 @@ async def test_one_failing_command_does_not_crash():
     app = KitchenApp(BrokenLink(), None)
     out = await app.handle_safely("list")
     assert "went wrong" in out and "tool hiccup" in out
+
+
+async def test_headers_kept_ids_hidden():
+    app = KitchenApp(FakeLink({"recipes_from_pantry": MIXED}), None)
+    shown = await app.handle("recipes")
+    assert shown == (
+        "From your recipe book:\n"
+        "1. Mum's lasagne\n"
+        "2. Colcannon (missing: cabbage)\n"
+        "New ideas:\n"
+        "3. Mustard champ (uses: butter)\n"
+        "Type 'recipe <number>' for the full recipe, 'save <number>' to keep one."
+    )
+
+
+async def test_save_made_delete_use_numbers():
+    link = FakeLink({"recipes_from_pantry": MIXED})
+    app = KitchenApp(link, None)
+    await app.handle("recipes")
+    await app.handle("save 3")
+    await app.handle("I made 1")
+    await app.handle("remove recipe 2")
+    await app.handle("recipe 1")
+    assert link.calls[1:] == [
+        ("book_save", {"recipe_id": "meal:52"}),
+        ("book_made", {"recipe_id": "book:7"}),
+        ("book_delete", {"recipe_id": "book:3"}),
+        ("recipe_details", {"recipe_id": "book:7"}),
+    ]
+
+
+async def test_save_without_list():
+    link = FakeLink()
+    app = KitchenApp(link, None)
+    for line in ("save 1", "made 1", "remove recipe 1", "recipe 1"):
+        assert await app.handle(line) == "No recipe list yet — type 'recipes' or 'book' first."
+    assert link.calls == []
+
+
+async def test_save_out_of_range():
+    link = FakeLink({"recipes_from_pantry": MIXED})
+    app = KitchenApp(link, None)
+    await app.handle("recipes")
+    assert await app.handle("save 9") == "No recipe 9 — pick 1 to 3, or run 'recipes' again."
+    assert len(link.calls) == 1
+
+
+async def test_book_listing_sets_numbers():
+    link = FakeLink({"book_list": BOOK})
+    app = KitchenApp(link, None)
+    shown = await app.handle("book")
+    assert shown == "1. Colcannon\n2. Mum's lasagne\nType 'recipe <number>' for the full recipe."
+    await app.handle("recipe 2")
+    assert link.calls[-1] == ("recipe_details", {"recipe_id": "book:7"})
+
+
+async def test_empty_book_passes_through():
+    empty = "Your recipe book is empty — type 'save <number>' after 'recipes', or ask me to add your own."
+    app = KitchenApp(FakeLink({"book_list": empty}), None)
+    assert await app.handle("book") == empty
+
+
+async def test_staple_commands_map_args():
+    link = FakeLink()
+    app = KitchenApp(link, None)
+    await app.handle("staples")
+    await app.handle("add staple rice and pasta")
+    await app.handle("remove staple rice")
+    assert link.calls == [
+        ("staples_list", {}),
+        ("staples_add", {"items": ["rice", "pasta"]}),
+        ("staples_remove", {"item": "rice"}),
+    ]
+
+
+async def test_help_mentions_recipe_book():
+    app = KitchenApp(FakeLink(), None)
+    text = await app.handle("help")
+    assert "save 2" in text and "add staple rice" in text and "your own recipes" in text
