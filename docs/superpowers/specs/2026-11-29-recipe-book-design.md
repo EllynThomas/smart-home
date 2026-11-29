@@ -24,12 +24,15 @@ TheMealDB as it does today.
 - A staples list (salt, oil, flour, ...) that is always assumed to be in the
   kitchen and never counts as missing. Viewable and editable.
 - Browse the book, view a recipe in full, delete a recipe.
+- Change a saved recipe by telling Claude what to change ("in my lasagne,
+  use 3 garlic cloves and bake for 40 minutes", "rename recipe 2 to Sunday
+  colcannon"). Claude reads the recipe, applies the change and saves it
+  through a tool.
 
 ## Non-goals
 
 - Ingredient costs, nutrition, scaling servings (the old Electron
   `recipebook` project had costs; it has no data and is not being merged).
-- Editing a saved recipe in place (delete and re-add instead).
 - Importing from web URLs, photos, shopping lists.
 - Using last-made dates for suggestions ("not cooked in a while"). The date
   is stored now so this can come later.
@@ -146,11 +149,14 @@ recipe book: X."), in line with the fridge list's "already" replies.
 - `book_save(id)`: save a `meal:` id into the book (or no-op if present).
 - `book_add(name, ingredients: [{name, amount}], method)`: the owner's own
   recipe.
+- `book_update(id, name?, ingredients?, method?)`: replace any of these
+  fields; ingredients are sent as the whole new list, never line edits.
 - `book_made(id)`, `book_list()`, `book_delete(id)`.
 - `staples_list()`, `staples_add(items)`, `staples_remove(item)`.
 
 System prompt gains one line: the recipe book exists; to save the owner's
-own recipe, split ingredients into name and amount and call `book_add`.
+own recipe, split ingredients into name and amount and call `book_add`;
+to change one, read it with `recipe_details` and call `book_update`.
 
 ### Error handling
 
@@ -159,6 +165,8 @@ own recipe, split ingredients into name and amount and call `book_add`.
 - `book_add` with a name already in the book: not saved, reply names the
   clash so Claude can ask for another name.
 - `book_add` with no ingredients or empty method: rejected with a reason.
+- `book_update` renaming to a name already in the book, or emptying the
+  ingredients or method: rejected with a reason, recipe unchanged.
 
 ### Testing
 
@@ -176,6 +184,7 @@ dedupe with TheMealDB, combined numbering in the app, router patterns
 - Book recipes missing 1 to 3 ingredients are still shown, with what's
   missing.
 - Approach 1: extend the existing store.
+- Saved recipes can be changed (added after the first draft).
 
 ## Claude's calls (open to change)
 
@@ -186,7 +195,12 @@ dedupe with TheMealDB, combined numbering in the app, router patterns
 - Raise `max_tokens` from 400 to 1500 so Claude can send a full recipe to
   `book_add`. Answers stay short through the system prompt; the cap only
   costs anything when used.
-- Recipe names unique; editing is delete and re-add.
+- Recipe names unique, including on rename.
+- Changes go through Claude, not a plain command (any kind of change in
+  one sentence; costs a few tokens per change).
+- A changed TheMealDB recipe becomes the owner's version: source stays
+  `mealdb` with its link for reference, and it is never refreshed from
+  TheMealDB.
 
 ## Left to the builder
 
