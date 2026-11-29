@@ -47,9 +47,10 @@ _FIXED = {
 
 # "save 3", "i made number 2", "remove recipe 4": act on line N of the last list.
 _NUMBERED = [
-    (re.compile(r"save (?:recipe )?(?:number )?(\d+)"), "save"),
-    (re.compile(r"(?:i )?made (?:recipe )?(?:number )?(\d+)"), "made"),
-    (re.compile(r"(?:delete|remove) recipe (?:number )?(\d+)"), "delete_recipe"),
+    # The space before the number is optional: "made1" is a typo, not a question.
+    (re.compile(r"save ?(?:recipe )?(?:number )?(\d+)"), "save"),
+    (re.compile(r"(?:i )?made ?(?:recipe )?(?:number )?(\d+)"), "made"),
+    (re.compile(r"(?:delete|remove) recipe ?(?:number )?(\d+)"), "delete_recipe"),
 ]
 
 _TIMER_PATTERNS = [
@@ -91,7 +92,7 @@ def route(line: str) -> Command | None:
     if text in _FIXED:
         return Command(_FIXED[text], {})
 
-    if m := re.fullmatch(r"recipe (?:number )?(\d+)", text):
+    if m := re.fullmatch(r"recipe ?(?:number )?(\d+)", text):
         return Command("recipe", {"n": int(m.group(1))})
 
     for pattern, kind in _NUMBERED:

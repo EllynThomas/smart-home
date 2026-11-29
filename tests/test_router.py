@@ -49,6 +49,9 @@ MATCHES = [
     ("add staple rice", Command("staple_add", {"items": ["rice"]})),
     ("add staples rice and pasta", Command("staple_add", {"items": ["rice", "pasta"]})),
     ("remove staple soy sauce", Command("staple_remove", {"item": "soy sauce"})),
+    ("made1", Command("made", {"n": 1})),
+    ("save2", Command("save", {"n": 2})),
+    ("recipe3", Command("recipe", {"n": 3})),
 ]
 
 GOES_TO_CLAUDE = [
