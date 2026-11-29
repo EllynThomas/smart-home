@@ -8,7 +8,10 @@ import anthropic
 SYSTEM_PROMPT = (
     "You are a friendly kitchen assistant. Any topic is welcome, but you mostly "
     "help with cooking. Answer in at most 3 short sentences unless asked for more. "
-    "Use your tools for the fridge list, kitchen timers and recipe ideas."
+    "Use your tools for the fridge list, kitchen timers and recipe ideas. "
+    "The owner has a recipe book. To save their own recipe, split each "
+    "ingredient into name and amount and call book_add. To change one, read "
+    "it with recipe_details, then call book_update."
 )
 
 MAX_TOOL_ROUNDS = 5
@@ -51,7 +54,7 @@ class ClaudeChat:
         tools: list[dict],
         call_tool: Callable[[str, dict], Awaitable[str]],
         history_turns: int = 3,
-        max_tokens: int = 400,
+        max_tokens: int = 1500,  # room for a whole recipe sent to book_add
     ) -> None:
         self.client = client
         self.model = model

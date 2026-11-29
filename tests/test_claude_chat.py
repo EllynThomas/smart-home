@@ -3,7 +3,7 @@
 import copy
 from types import SimpleNamespace as NS
 
-from kitchen.claude_chat import ClaudeChat, TokenMeter
+from kitchen.claude_chat import SYSTEM_PROMPT, ClaudeChat, TokenMeter
 
 TOOLS = [
     {"name": "pantry_list", "description": "Show the list.", "input_schema": {"type": "object", "properties": {}}},
@@ -108,7 +108,7 @@ async def test_request_uses_defaults():
     await chat.ask("hi")
     req = client.requests[0]
     assert req["model"] == "claude-haiku-5-5"
-    assert req["max_tokens"] == 400
+    assert req["max_tokens"] == 1500
     assert req["system"][0]["cache_control"] == {"type": "ephemeral"}
     assert req["tools"][-1]["cache_control"] == {"type": "ephemeral"}
     assert "cache_control" not in TOOLS[-1]  # caller's list not modified
@@ -161,3 +161,7 @@ async def test_other_anthropic_errors_give_friendly_message():
     chat = ClaudeChat(ExplodingClient([]), "claude-haiku-5-5", TOOLS, FakeTools())
     answer, meter = await chat.ask("hi")
     assert "went wrong" in answer and meter == ""
+
+
+def test_system_prompt_mentions_recipe_book():
+    assert "book_add" in SYSTEM_PROMPT and "book_update" in SYSTEM_PROMPT

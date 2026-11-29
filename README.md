@@ -32,12 +32,31 @@ uv run kitchen
 | `list` / `fridge` / `what's in my fridge` | show the list |
 | `timer 10 min pasta` / `set a timer for 5 minutes` | start a timer (alerts while you're idle) |
 | `timers` / `cancel pasta` | list or cancel timers |
-| `recipes` / `what can I make` | meal ideas from TheMealDB using your list |
+| `recipes` / `what can I make` | your recipe book first, then new ideas from TheMealDB |
 | `recipe 2` | full recipe for result 2 |
+| `book` / `recipe book` | list your recipe book |
+| `save 2` / `made 2` | save result 2 to your book / save it and note you made it today |
+| `remove recipe 2` | delete result 2 from your book |
+| `staples` / `add staple rice` / `remove staple rice` | view or change your staples |
 | `new` | forget the conversation with Claude |
 | `help` / `quit` | help, exit |
 
 Anything else goes to Claude, and a token count is shown after each answer.
+
+## Recipe book
+
+`recipes` lists book recipes you can make first, then ones missing 1 to 3
+ingredients (with what's missing), then a few new ideas from TheMealDB.
+Matching is plain code, so it costs no tokens.
+
+Staples (salt, oil, flour and so on) are always assumed to be in the
+kitchen, so recipes are never held back for them. Change the list with
+`add staple` and `remove staple`.
+
+To save your own recipe, ask Claude: "add my lasagne to the recipe book",
+then paste or describe it. To change one: "in my lasagne, use 3 garlic
+cloves". Saving from TheMealDB copies the whole recipe, so your book keeps
+working if the site changes.
 
 ## Settings (`.env`)
 
