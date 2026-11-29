@@ -124,3 +124,18 @@ async def test_from_pantry_sends_requests_at_the_same_time():
 
     db = make_db(handler)
     assert await db.from_pantry(["chicken", "rice"]) == []
+
+
+def test_rarer_ingredients_break_ties():
+    # eggs and milk are in lots of meals; chicken in few. Among meals using two
+    # of your ingredients, the one using the rarer ingredient comes first
+    # (it used to be alphabetical, so egg-and-milk desserts filled the list).
+    common = [(str(i), f"Dessert {i}") for i in range(10)]
+    hits = {
+        "eggs": common + [("A", "Almond cake")],
+        "milk": common + [("A", "Almond cake"), ("Z", "Zesty chicken pie")],
+        "chicken": [("Z", "Zesty chicken pie"), ("C", "Chicken soup")],
+    }
+    ranked = rank_meals(hits, limit=3)
+    assert [m.name for m in ranked][:2] == ["Zesty chicken pie", "Almond cake"]
+    assert ranked[0].matched == ["milk", "chicken"]

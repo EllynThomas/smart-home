@@ -48,3 +48,10 @@ async def test_recipes_empty_pantry_message():
     async with KitchenLink() as link:
         reply = await link.call("recipes_from_pantry")
     assert reply == "Your fridge list is empty — add some items first."
+
+
+async def test_add_reports_items_already_on_list():
+    async with KitchenLink() as link:
+        await link.call("pantry_add", {"items": ["eggs"]})
+        reply = await link.call("pantry_add", {"items": ["Milk", "Eggs"]})
+    assert reply == "Added: milk. Already on your list: eggs."

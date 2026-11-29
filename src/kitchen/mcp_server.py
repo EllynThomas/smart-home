@@ -9,7 +9,7 @@ import logging
 from mcp.server.mcpserver import MCPServer
 
 from kitchen.config import load_settings
-from kitchen.pantry import PantryStore
+from kitchen.pantry import PantryStore, normalise
 from kitchen.recipes import MealDB, RecipeServiceError
 from kitchen.timers import TimerManager, parse_duration
 
@@ -45,9 +45,13 @@ def _format_seconds(seconds: float) -> str:
 def pantry_add(items: list[str]) -> str:
     """Add items to the fridge list."""
     added = pantry().add(items)
+    already = [n for n in dict.fromkeys(normalise(i) for i in items) if n and n not in added]
     if not added:
         return "Those are already on your fridge list."
-    return f"Added: {', '.join(added)}."
+    reply = f"Added: {', '.join(added)}."
+    if already:
+        reply += f" Already on your list: {', '.join(already)}."
+    return reply
 
 
 @mcp.tool()

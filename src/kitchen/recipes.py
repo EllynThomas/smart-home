@@ -29,13 +29,23 @@ class MealDetails:
 
 
 def rank_meals(hits: dict[str, list[tuple[str, str]]], limit: int) -> list[MealSummary]:
-    """Combine per-ingredient results: most matched ingredients first, then A-Z."""
+    """Combine per-ingredient results: most matched ingredients first; ties go
+    to meals using rarer ingredients, then A-Z.
+
+    Rarity is the idea behind IDF (inverse document frequency) in search:
+    matching "chicken" (in few meals) says more than matching "milk" (in
+    hundreds), so each matched ingredient scores 1 / (number of meals with it).
+    """
     meals: dict[str, MealSummary] = {}
     for ingredient, found in hits.items():
         for meal_id, name in found:
             meal = meals.setdefault(meal_id, MealSummary(meal_id, name, []))
             meal.matched.append(ingredient)
-    ranked = sorted(meals.values(), key=lambda m: (-len(m.matched), m.name))
+
+    def rarity(meal: MealSummary) -> float:
+        return sum(1 / len(hits[i]) for i in meal.matched)
+
+    ranked = sorted(meals.values(), key=lambda m: (-len(m.matched), -rarity(m), m.name))
     return ranked[:limit]
 
 
