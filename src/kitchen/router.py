@@ -29,6 +29,20 @@ SENTENCE_WORDS = {
 BOOK_WORDS = {"recipe", "recipes", "staple", "staples"}
 
 
+# "got chicken and two peppers", "we've run out of bread": the owner telling us
+# what changed. Claude turns the rest into list changes (see tell.py).
+_TELL = re.compile(
+    r"(?:(?:i|we|ive|weve|were|im|just) )*"
+    r"(?:got|bought|picked up|used up|used|finished|ran out of|run out of|out of"
+    r"|ate|threw out|threw away) (.+)"
+)
+# A trigger line with one of these is a question ("got any ideas for dinner").
+QUESTION_WORDS = {
+    "any", "how", "why", "what", "when", "where", "which", "who",
+    "should", "can", "could", "would", "does", "do", "did", "is", "are",
+}
+
+
 def _about_book(text: str) -> bool:
     return any(word in BOOK_WORDS for word in re.findall(r"[a-z]+", text))
 
@@ -121,13 +135,20 @@ def route(line: str) -> Command | None:
                     return None
             return Command("timer", {"amount": m.group("amount"), "unit": m.group("unit"), "name": name})
 
+    if m := _TELL.fullmatch(text):
+        rest = m.group(1)
+        words = set(re.findall(r"[a-z]+", rest))
+        if words & QUESTION_WORDS or rest.endswith(" for") or _about_book(rest):
+            return None
+        return Command("tell", {"text": line.strip()})
+
     if m := re.fullmatch(r"add (.+)", text):
         if _looks_like_sentence(m.group(1)) or _about_book(m.group(1)):
             return None
         items = _split_items(m.group(1))
         return Command("add", {"items": items}) if items else None
 
-    if m := re.fullmatch(r"(?:remove|used(?: up)?) (.+)", text):
+    if m := re.fullmatch(r"remove (.+)", text):
         item = _strip_article(m.group(1))
         if not item or _looks_like_sentence(item) or _about_book(item):
             return None
