@@ -27,9 +27,10 @@ more than the job needs, and removes go one item per tool call.
    Triggers: got, bought, picked up, used, used up, finished, ran out of, out of,
    ate, threw out, threw away. Exact commands still match first; punctuation never matters.
 2. **Tell call** (new `src/kitchen/tell.py`): one `messages.create` to the chat model
-   (Haiku 5.5) with a short system prompt, **no history**, a single tool
-   `update_fridge(add: list[str], remove: list[str])` and `tool_choice` forcing it,
-   low effort, small `max_tokens`. The current fridge list is included so removes
+   (Haiku 5.5) with a short system prompt, **no history**, and **structured output**
+   (`output_config.format` JSON schema `{add: [str], remove: [str]}`), low effort,
+   small `max_tokens`. (Forcing a tool call is rejected on newer models; structured
+   output guarantees the same shape.) The current fridge list is included so removes
    use the names already on it ("milk" -> "semi-skimmed milk").
    Prompt rules: plain item names, amounts and filler dropped ("two peppers" ->
    "peppers", "a bag of rice" -> "rice"), descriptive words kept ("chicken thighs").
@@ -43,6 +44,9 @@ more than the job needs, and removes go one item per tool call.
    same no-key message chat gives.
 
 ## Calls I made (builder may revisit)
+- "used the eggs" was a free plain command; "used" is now a trigger, so it goes through
+  the tell call (fractions of a penny) and handles "used the last of the milk".
+  `remove eggs` stays free.
 - No confirmation step: the reply shows exactly what changed; mistakes are fixed with
   `remove`/`add`. Asking first would double every update.
 - The tell call does not join chat history (it's a list update, not a conversation).
