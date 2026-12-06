@@ -1,6 +1,7 @@
 """KitchenApp with a fake MCP link and a fake Claude chat."""
 
 from kitchen.app import NO_KEY_MESSAGE, KitchenApp
+from kitchen.tell import NO_ITEMS, FridgeUpdate
 
 
 class FakeLink:
@@ -221,3 +222,53 @@ async def test_help_mentions_recipe_book():
     app = KitchenApp(FakeLink(), None)
     text = await app.handle("help")
     assert "save 2" in text and "add staple rice" in text and "your own recipes" in text
+
+
+class FakeTeller:
+    def __init__(self, result):
+        self.result = result
+        self.seen = []
+
+    async def parse(self, text, fridge):
+        self.seen.append((text, fridge))
+        return self.result
+
+
+async def test_tell_applies_adds_and_removes():
+    link = FakeLink({"pantry_list": "On your fridge list: milk.", "pantry_add": "Added: chicken, peppers.",
+                     "pantry_remove": "Removed milk."})
+    teller = FakeTeller((FridgeUpdate(["chicken", "peppers"], ["milk"]), "[meter]"))
+    out = await KitchenApp(link, FakeChat(), teller).handle("got chicken and peppers, used the milk")
+    assert teller.seen == [("got chicken and peppers, used the milk", "On your fridge list: milk.")]
+    assert link.calls == [("pantry_list", {}), ("pantry_add", {"items": ["chicken", "peppers"]}),
+                          ("pantry_remove", {"item": "milk"})]
+    assert out == "Added: chicken, peppers. Removed milk.\n[meter]"
+
+
+async def test_tell_remove_missing_item_still_reports():
+    link = FakeLink({"pantry_remove": "cheese isn't on your fridge list."})
+    teller = FakeTeller((FridgeUpdate([], ["cheese"]), "[m]"))
+    out = await KitchenApp(link, FakeChat(), teller).handle("ate the cheese")
+    assert out == "cheese isn't on your fridge list.\n[m]"
+
+
+async def test_tell_nothing_found():
+    out = await KitchenApp(FakeLink(), FakeChat(), FakeTeller((FridgeUpdate([], []), "[m]"))).handle("got it")
+    assert out == f"{NO_ITEMS}\n[m]"
+
+
+async def test_tell_error_passes_through_without_changes():
+    link = FakeLink()
+    out = await KitchenApp(link, FakeChat(), FakeTeller(("I couldn't reach Claude.", ""))).handle("got eggs")
+    assert out == "I couldn't reach Claude."
+    assert [c[0] for c in link.calls] == ["pantry_list"]
+
+
+async def test_tell_without_key():
+    link = FakeLink()
+    assert await KitchenApp(link, None).handle("got eggs") == NO_KEY_MESSAGE
+    assert link.calls == []
+
+
+async def test_help_mentions_tell():
+    assert "got chicken and peppers" in await KitchenApp(FakeLink(), None).handle("help")

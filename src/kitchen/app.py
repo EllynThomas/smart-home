@@ -12,12 +12,13 @@ from kitchen.claude_chat import ClaudeChat
 from kitchen.config import load_settings
 from kitchen.mcp_link import KitchenLink
 from kitchen.router import route
+from kitchen.tell import NO_ITEMS, FridgeTeller
 
 NO_KEY_MESSAGE = "No ANTHROPIC_API_KEY set — plain commands still work. Type 'help'."
 
 HELP_TEXT = """\
 Plain commands (free, no AI):
-  add milk, eggs and bread     remove milk / used the eggs
+  add milk, eggs and bread     remove milk
   list / fridge                what's in my fridge
   timer 10 min pasta           set a timer for 5 minutes
   timers                       cancel pasta
@@ -25,6 +26,8 @@ Plain commands (free, no AI):
   book  (your recipe book)     save 2     made 2     remove recipe 2
   staples                      add staple rice       remove staple rice
   new   (forget the chat)      help       quit / exit
+Tell it what changed (uses Claude, a fraction of a chat):
+  got chicken and peppers      used the milk / ran out of eggs
 Ask Claude to add or change your own recipes.
 Anything else is a question for Claude (shows a token count)."""
 
@@ -40,9 +43,10 @@ _RECIPE_TOOLS = {
 
 
 class KitchenApp:
-    def __init__(self, link, chat: ClaudeChat | None) -> None:
+    def __init__(self, link, chat: ClaudeChat | None, teller: FridgeTeller | None = None) -> None:
         self.link = link
         self.chat = chat
+        self.teller = teller
         self.last_results: list[str] = []
         self.quitting = False
 
@@ -72,6 +76,8 @@ class KitchenApp:
                 return await self.link.call("pantry_remove", {"item": args["item"]})
             case "list":
                 return await self.link.call("pantry_list")
+            case "tell":
+                return await self._tell(args["text"])
             case "timer":
                 timer_args = {"amount": float(args["amount"]), "unit": args["unit"]}
                 if args["name"]:
@@ -106,6 +112,21 @@ class KitchenApp:
                 self.quitting = True
                 return "Bye!"
         return HELP_TEXT
+
+    async def _tell(self, text: str) -> str:
+        """'got chicken, used the milk': Claude reads the changes, we apply them."""
+        if self.teller is None:
+            return NO_KEY_MESSAGE
+        fridge = await self.link.call("pantry_list")
+        update, meter = await self.teller.parse(text, fridge)
+        if isinstance(update, str):
+            return update  # Claude couldn't help; the list is untouched
+        replies = []
+        if update.add:
+            replies.append(await self.link.call("pantry_add", {"items": update.add}))
+        for item in update.remove:
+            replies.append(await self.link.call("pantry_remove", {"item": item}))
+        return f"{' '.join(replies) or NO_ITEMS}\n{meter}"
 
     async def _listing(self, tool: str, footer: str) -> str:
         """Show a numbered list from a tool, remembering each line's id."""
@@ -158,12 +179,13 @@ async def main() -> int:
     try:
         # The link is opened and closed here, in one task (MCP requires it).
         async with KitchenLink() as link:
-            chat = None
+            chat = teller = None
             if settings.api_key:
                 client = anthropic.AsyncAnthropic(api_key=settings.api_key)
                 tools = await link.claude_tools()
                 chat = ClaudeChat(client, settings.model, tools, link.call, settings.history_turns)
-            app = KitchenApp(link, chat)
+                teller = FridgeTeller(client, settings.model, chat.meter)
+            app = KitchenApp(link, chat, teller)
             print("Kitchen assistant ready. Type 'help' for commands.")
             if chat is None:
                 print(NO_KEY_MESSAGE)
