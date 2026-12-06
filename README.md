@@ -23,6 +23,21 @@ and questions to Claude require a key.
 uv run kitchen
 ```
 
+## Local voice input
+
+For the optional voice feature, start the app with Python 3.12.
+
+```powershell
+uv run --python 3.12 --extra voice kitchen
+```
+
+At an empty prompt, press **Alt+P**. The first use downloads the English Whisper
+model. Wait for `Speak now`, then say a short command during the five-second
+recording. The transcript appears in the input line. Edit it or clear it, and
+press **Enter** to submit when ready. The recording stays in memory and speech
+recognition runs on your computer. Submitted natural-language updates still
+use Claude as usual.
+
 ## Commands
 
 | Type | Does |

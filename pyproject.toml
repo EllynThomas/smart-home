@@ -18,6 +18,13 @@ dependencies = [
 [project.scripts]
 kitchen = "kitchen.app:run"
 
+[project.optional-dependencies]
+voice = [
+    "av<19", # faster-whisper 1.2 passes an argument removed in PyAV 19.
+    "faster-whisper>=1.2,<2",
+    "sounddevice>=0.5,<1",
+]
+
 [build-system]
 requires = ["uv_build>=0.13.10,<0.14.0"]
 build-backend = "uv_build"

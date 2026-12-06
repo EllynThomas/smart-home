@@ -13,6 +13,7 @@ from kitchen.config import load_settings
 from kitchen.mcp_link import KitchenLink
 from kitchen.router import route
 from kitchen.tell import NO_ITEMS, FridgeTeller
+from kitchen.voice import voice_bindings
 
 NO_KEY_MESSAGE = "No ANTHROPIC_API_KEY set — plain commands still work. Type 'help'."
 
@@ -156,7 +157,7 @@ class KitchenApp:
 
 
 async def _input_loop(app: KitchenApp) -> None:
-    session = PromptSession("kitchen> ")
+    session = PromptSession("kitchen> ", key_bindings=voice_bindings())
     while not app.quitting:
         try:
             line = await session.prompt_async()
