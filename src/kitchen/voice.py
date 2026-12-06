@@ -2,10 +2,68 @@
 
 import asyncio
 import io
+import math
+import sys
 import wave
+from array import array
 
 from prompt_toolkit.filters import Condition
 from prompt_toolkit.key_binding import KeyBindings
+
+# When to stop listening (seconds). Loudness is relative to the room, measured
+# at the start, so a steady fan or fridge hum never counts as talking.
+CALIBRATE_S = 0.3
+SILENCE_END_S = 1.0
+NO_SPEECH_S = 5.0
+MAX_S = 15.0
+SPEECH_RATIO = 3.0  # speech is this many times louder than the room...
+SPEECH_FLOOR = 300.0  # ...and never quieter than this (for a silent room)
+
+
+def chunk_level(chunk: bytes) -> float:
+    """Loudness (RMS) of a chunk of 16-bit little-endian mono samples."""
+    samples = array("h")
+    samples.frombytes(chunk[: len(chunk) - len(chunk) % 2])
+    if sys.byteorder == "big":
+        samples.byteswap()
+    if not samples:
+        return 0.0
+    return math.sqrt(sum(s * s for s in samples) / len(samples))
+
+
+class EndOfSpeech:
+    """Fed one loudness level per chunk; says when the owner has finished."""
+
+    def __init__(self, chunk_seconds: float = 0.03) -> None:
+        def chunks(seconds: float) -> int:
+            return round(seconds / chunk_seconds)
+
+        self._calibrate = chunks(CALIBRATE_S)
+        self._silence_end = chunks(SILENCE_END_S)
+        self._no_speech = chunks(NO_SPEECH_S)
+        self._max = chunks(MAX_S)
+        self._count = 0
+        self._quiet_run = 0
+        self._background: float | None = None
+        self.heard_speech = False
+
+    def feed(self, level: float) -> bool:
+        """True when listening should stop."""
+        self._count += 1
+        if self._count <= self._calibrate:
+            # The quietest moment, not the average: talking straight away
+            # mustn't make the room seem loud.
+            self._background = level if self._background is None else min(self._background, level)
+        elif level >= max(SPEECH_FLOOR, SPEECH_RATIO * (self._background or 0.0)):
+            self.heard_speech = True
+            self._quiet_run = 0
+        else:
+            self._quiet_run += 1
+        if self.heard_speech and self._quiet_run >= self._silence_end:
+            return True
+        if not self.heard_speech and self._count >= self._no_speech:
+            return True
+        return self._count >= self._max
 
 
 class LocalVoice:
