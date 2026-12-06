@@ -144,3 +144,69 @@ async def test_alt_p_while_recording_stops_not_restarts(monkeypatch):
     alt_p(bindings).handler(event)  # the stop binding now
     await recording
     assert calls == [1] and buffer.text == "got eggs"
+
+
+# -- hands-free send ---------------------------------------------------------
+
+import kitchen.voice as voice_module  # noqa: E402
+
+
+def recorder(monkeypatch, transcript="got chicken", autosend=True, during_countdown=None):
+    """Alt+P handler, its buffer and the submitted lines, with a fake mic and
+    a countdown that runs `during_countdown(buffer)` instead of waiting."""
+    monkeypatch.setattr(LocalVoice, "transcribe_clip", lambda self, stop: transcript)
+    submitted = []
+    buffer = Buffer(accept_handler=lambda b: submitted.append(b.text))
+
+    async def countdown(seconds):
+        assert seconds == voice_module.AUTOSEND_S
+        if during_countdown:
+            during_countdown(buffer)
+
+    monkeypatch.setattr(voice_module, "_countdown", countdown)
+    handler = alt_p(voice_bindings(autosend=autosend)).handler
+    return (lambda: handler(SimpleNamespace(current_buffer=buffer))), buffer, submitted
+
+
+async def test_autosend_submits_after_countdown(monkeypatch):
+    press, buffer, submitted = recorder(monkeypatch)
+    await press()
+    assert submitted == ["got chicken"]
+
+
+async def test_edit_during_countdown_cancels(monkeypatch):
+    press, buffer, submitted = recorder(monkeypatch, during_countdown=lambda b: b.insert_text("s"))
+    await press()
+    assert submitted == [] and buffer.text == "got chickens"
+
+
+async def test_cursor_move_during_countdown_cancels(monkeypatch):
+    press, buffer, submitted = recorder(monkeypatch, during_countdown=lambda b: b.cursor_left())
+    await press()
+    assert submitted == [] and buffer.text == "got chicken"
+
+
+async def test_autosend_off_leaves_draft(monkeypatch):
+    press, buffer, submitted = recorder(monkeypatch, autosend=False)
+    await press()
+    assert submitted == [] and buffer.text == "got chicken"
+
+
+async def test_no_speech_sends_nothing(monkeypatch):
+    press, buffer, submitted = recorder(monkeypatch, transcript="")
+    await press()
+    assert submitted == [] and buffer.text == ""
+
+
+async def test_enter_works_during_countdown(monkeypatch):
+    seen = {}
+    monkeypatch.setattr(LocalVoice, "transcribe_clip", lambda self, stop: "got chicken")
+    bindings = voice_bindings()
+    (wait_for_transcript,) = bindings.get_bindings_for_keys((Keys.ControlM,))
+
+    async def countdown(seconds):
+        seen["enter_blocked"] = wait_for_transcript.filter()
+
+    monkeypatch.setattr(voice_module, "_countdown", countdown)
+    await alt_p(bindings).handler(SimpleNamespace(current_buffer=Buffer()))
+    assert seen == {"enter_blocked": False}

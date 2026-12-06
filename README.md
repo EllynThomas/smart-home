@@ -32,11 +32,16 @@ uv run --python 3.12 --extra voice kitchen
 ```
 
 At an empty prompt, press **Alt+P**. The first use downloads the English Whisper
-model. Wait for `Speak now`, then say a short command during the five-second
-recording. The transcript appears in the input line. Edit it or clear it, and
-press **Enter** to submit when ready. The recording stays in memory and speech
-recognition runs on your computer. Submitted natural-language updates still
-use Claude as usual.
+model. When you see `Listening… (Alt+P to stop)`, say your command. Recording
+stops by itself about a second after you stop talking (or press **Alt+P** again
+to stop at once; it gives up after 5 seconds of silence and stops at 15 seconds).
+Steady background noise such as an extractor fan is measured first and ignored.
+
+The transcript appears in the input line with `Sending in 2 s — press any key to
+edit.` Do nothing and it is sent; type or move the cursor to keep it as a draft,
+then press **Enter** when ready. Set `KITCHEN_VOICE_AUTOSEND=off` to always get a
+draft instead. The recording stays in memory and speech recognition runs on your
+computer. Submitted natural-language updates still use Claude as usual.
 
 ## Commands
 
@@ -82,6 +87,8 @@ working if the site changes.
 | `KITCHEN_MODEL` | `claude-haiku-5-5` |
 | `KITCHEN_DB_PATH` | `data/pantry.db` |
 | `KITCHEN_HISTORY_TURNS` | `3` |
+| `KITCHEN_WHISPER_MODEL` | `small.en` (smaller, e.g. `base.en`, is faster on a Pi) |
+| `KITCHEN_VOICE_AUTOSEND` | `on` (`off` keeps voice transcripts as drafts) |
 
 ## Development
 

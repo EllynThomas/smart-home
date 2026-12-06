@@ -21,6 +21,7 @@ NO_SPEECH_S = 5.0
 MAX_S = 15.0
 SPEECH_RATIO = 3.0  # speech is this many times louder than the room...
 SPEECH_FLOOR = 300.0  # ...and never quieter than this (for a silent room)
+AUTOSEND_S = 2.0  # hands-free: a draft sends itself unless you touch the keyboard
 
 
 def chunk_level(chunk: bytes) -> float:
@@ -67,6 +68,10 @@ class EndOfSpeech:
         if not self.heard_speech and self._count >= self._no_speech:
             return True
         return self._count >= self._max
+
+
+async def _countdown(seconds: float) -> None:
+    await asyncio.sleep(seconds)
 
 
 def listen(read_chunk: Callable[[], bytes], end: EndOfSpeech, stop: threading.Event) -> bytes | None:
@@ -153,6 +158,13 @@ def voice_bindings(model_name: str = "small.en", autosend: bool = True) -> KeyBi
                 print("No speech recognised. Press Alt+P to try again.")
             elif not buffer.text:
                 buffer.insert_text(text)
+                if autosend:
+                    busy = False  # recording is over: Enter sends now, Alt+P starts afresh
+                    print(f"Sending in {AUTOSEND_S:g} s — press any key to edit.", flush=True)
+                    await _countdown(AUTOSEND_S)
+                    # Any edit or cursor move means "let me fix it": keep the draft.
+                    if buffer.text == text and buffer.cursor_position == len(text):
+                        buffer.validate_and_handle()
             else:
                 print("Voice transcript discarded because the input line was edited.")
         except ModuleNotFoundError:
