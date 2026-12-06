@@ -133,6 +133,7 @@ async def test_alt_p_while_recording_stops_not_restarts(monkeypatch):
 
     def transcribe(self, stop):
         calls.append(1)
+        self.listening.set()  # model loaded, mic open
         return "got eggs" if stop.wait(timeout=2) else "timed out"
 
     monkeypatch.setattr(LocalVoice, "transcribe_clip", transcribe)
@@ -289,3 +290,25 @@ async def test_quitting_while_recording_stops_the_microphone(monkeypatch):
     task.cancel()
     await asyncio.sleep(0.05)
     assert seen["stop"].is_set()
+
+
+async def test_alt_p_while_model_loads_says_so_and_keeps_recording(monkeypatch, capsys):
+    loading_done = threading.Event()
+    seen = {}
+
+    def transcribe(self, stop):
+        loading_done.wait(timeout=2)  # model still loading: not listening yet
+        seen["stopped_early"] = stop.is_set()
+        return "got eggs"
+
+    monkeypatch.setattr(LocalVoice, "transcribe_clip", transcribe)
+    bindings = voice_bindings(autosend=False)
+    buffer = Buffer()
+    event = SimpleNamespace(current_buffer=buffer)
+    recording = asyncio.ensure_future(alt_p(bindings).handler(event))
+    await asyncio.sleep(0.05)
+    alt_p(bindings).handler(event)  # impatient second press while loading
+    loading_done.set()
+    await recording
+    assert "Still getting ready" in capsys.readouterr().out
+    assert seen == {"stopped_early": False} and buffer.text == "got eggs"

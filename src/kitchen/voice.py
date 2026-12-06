@@ -106,8 +106,10 @@ class LocalVoice:
         self.model_name = model_name
         self.model = None
         self.abandoned = threading.Event()  # the app is quitting: skip transcription
+        self.listening = threading.Event()  # the mic is open (model loaded)
 
     def transcribe_clip(self, stop: threading.Event) -> str:
+        self.listening.clear()
         import sounddevice as sd
         from faster_whisper import WhisperModel
 
@@ -126,7 +128,11 @@ class LocalVoice:
                 return bytes(data)
 
             print("Listening… (Alt+P to stop)", flush=True)
-            audio = listen(read_chunk, EndOfSpeech(CHUNK_S), stop)
+            self.listening.set()
+            try:
+                audio = listen(read_chunk, EndOfSpeech(CHUNK_S), stop)
+            finally:
+                self.listening.clear()
         if audio is None or self.abandoned.is_set():
             return ""
 
@@ -154,7 +160,10 @@ def voice_bindings(model_name: str = "small.en", autosend: bool = True) -> KeyBi
 
     @bindings.add("escape", "p", filter=Condition(lambda: busy))
     def stop_recording(event) -> None:
-        stop.set()  # listen() ends and what was heard is transcribed
+        if voice.listening.is_set():
+            stop.set()  # listen() ends and what was heard is transcribed
+        else:
+            print("Still getting ready — speak when you see 'Listening…'.")
 
     @bindings.add("escape", "p", filter=Condition(lambda: not busy))
     def transcribe(event):
