@@ -35,11 +35,12 @@ At an empty prompt, press **Alt+P**. The first use downloads the English Whisper
 model. When you see `Listening… (Alt+P to stop)`, say your command. Recording
 stops by itself about a second after you stop talking (or press **Alt+P** again
 to stop at once; it gives up after 5 seconds of silence and stops at 15 seconds).
-Steady background noise such as an extractor fan is measured first and ignored.
+Steady background noise such as an extractor fan is measured as you press Alt+P
+and ignored, so switch the fan on first.
 
 The transcript appears in the input line with `Sending in 2 s — press any key to
 edit.` Do nothing and it is sent; type or move the cursor to keep it as a draft,
-then press **Enter** when ready. Set `KITCHEN_VOICE_AUTOSEND=off` to always get a
+then press **Enter** when ready. Misheard? Press **Alt+P** to drop it and record again. Set `KITCHEN_VOICE_AUTOSEND=off` to always get a
 draft instead. The recording stays in memory and speech recognition runs on your
 computer. Submitted natural-language updates still use Claude as usual.
 
