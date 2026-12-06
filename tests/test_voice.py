@@ -2,18 +2,25 @@
 
 import asyncio
 import struct
+import threading
 from types import SimpleNamespace
 
 from prompt_toolkit.buffer import Buffer
 from prompt_toolkit.keys import Keys
 
-from kitchen.voice import EndOfSpeech, LocalVoice, chunk_level, voice_bindings
+from kitchen.voice import EndOfSpeech, LocalVoice, chunk_level, listen, voice_bindings
+
+
+def alt_p(bindings):
+    """The Alt+P binding active now: start when idle, stop while recording."""
+    (binding,) = [b for b in bindings.get_bindings_for_keys((Keys.Escape, "p")) if b.filter()]
+    return binding
 
 
 async def test_voice_inserts_editable_draft(monkeypatch):
-    monkeypatch.setattr(LocalVoice, "transcribe_clip", lambda self: "got chicken")
-    bindings = voice_bindings()
-    (record,) = bindings.get_bindings_for_keys((Keys.Escape, "p"))
+    monkeypatch.setattr(LocalVoice, "transcribe_clip", lambda self, stop: "got chicken")
+    bindings = voice_bindings(autosend=False)
+    record = alt_p(bindings)
     assert not bindings.get_bindings_for_keys(("p",))
     submitted = []
     buffer = Buffer(accept_handler=lambda draft: submitted.append(draft.text))
@@ -26,13 +33,13 @@ async def test_voice_inserts_editable_draft(monkeypatch):
 
 
 async def test_voice_preserves_text_entered_during_recording(monkeypatch):
-    bindings = voice_bindings()
-    (record,) = bindings.get_bindings_for_keys((Keys.Escape, "p"))
+    bindings = voice_bindings(autosend=False)
+    record = alt_p(bindings)
     (wait_for_transcript,) = bindings.get_bindings_for_keys((Keys.ControlM,))
     buffer = Buffer()
     loop = asyncio.get_running_loop()
 
-    def transcribe(self):
+    def transcribe(self, stop):
         loop.call_soon_threadsafe(buffer.insert_text, "list")
         return "got chicken"
 
@@ -90,3 +97,50 @@ def test_talking_straight_away_still_ends():
 def test_cap_at_fifteen_seconds():
     stop, heard = run([50] * 10 + [5000] * 1000)
     assert heard and stop == round(15.0 / 0.03) - 1
+
+
+# -- listening until silence or Alt+P ----------------------------------------
+
+QUIET = struct.pack("<3h", 50, -50, 50)
+LOUD = struct.pack("<3h", 5000, -5000, 5000)
+
+
+def test_listen_stops_on_silence_and_returns_audio():
+    chunks = iter([QUIET] * 10 + [LOUD] * 30 + [QUIET] * 200)
+    audio = listen(lambda: next(chunks), EndOfSpeech(0.03), threading.Event())
+    assert audio is not None and len(audio) == len(QUIET) * (10 + 30 + 33)
+
+
+def test_listen_returns_none_without_speech():
+    assert listen(lambda: QUIET, EndOfSpeech(0.03), threading.Event()) is None
+
+
+def test_listen_stop_event_ends_early():
+    stop = threading.Event()
+    reads = []
+
+    def read():
+        reads.append(1)
+        if len(reads) == 20:
+            stop.set()
+        return LOUD if len(reads) > 10 else QUIET
+
+    assert listen(read, EndOfSpeech(0.03), stop) is not None and len(reads) == 20
+
+
+async def test_alt_p_while_recording_stops_not_restarts(monkeypatch):
+    calls = []
+
+    def transcribe(self, stop):
+        calls.append(1)
+        return "got eggs" if stop.wait(timeout=2) else "timed out"
+
+    monkeypatch.setattr(LocalVoice, "transcribe_clip", transcribe)
+    bindings = voice_bindings(autosend=False)
+    buffer = Buffer()
+    event = SimpleNamespace(current_buffer=buffer)
+    recording = asyncio.ensure_future(alt_p(bindings).handler(event))
+    await asyncio.sleep(0.05)
+    alt_p(bindings).handler(event)  # the stop binding now
+    await recording
+    assert calls == [1] and buffer.text == "got eggs"

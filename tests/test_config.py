@@ -20,3 +20,17 @@ def test_absolute_db_path_kept(tmp_path, monkeypatch):
 
 def test_project_root_has_pyproject():
     assert (PROJECT_ROOT / "pyproject.toml").exists()
+
+
+def test_voice_settings(monkeypatch):
+    monkeypatch.delenv("KITCHEN_WHISPER_MODEL", raising=False)
+    monkeypatch.delenv("KITCHEN_VOICE_AUTOSEND", raising=False)
+    s = load_settings()
+    assert s.whisper_model == "small.en" and s.voice_autosend is True
+    for off in ("0", "off", "False", "no"):
+        monkeypatch.setenv("KITCHEN_VOICE_AUTOSEND", off)
+        assert load_settings().voice_autosend is False
+    monkeypatch.setenv("KITCHEN_VOICE_AUTOSEND", "on")
+    assert load_settings().voice_autosend is True
+    monkeypatch.setenv("KITCHEN_WHISPER_MODEL", "base.en")
+    assert load_settings().whisper_model == "base.en"

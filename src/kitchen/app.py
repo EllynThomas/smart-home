@@ -156,8 +156,8 @@ class KitchenApp:
         return f"⏰ Time's up: {finished}" if finished else None
 
 
-async def _input_loop(app: KitchenApp) -> None:
-    session = PromptSession("kitchen> ", key_bindings=voice_bindings())
+async def _input_loop(app: KitchenApp, bindings) -> None:
+    session = PromptSession("kitchen> ", key_bindings=bindings)
     while not app.quitting:
         try:
             line = await session.prompt_async()
@@ -191,7 +191,9 @@ async def main() -> int:
             if chat is None:
                 print(NO_KEY_MESSAGE)
             with patch_stdout():  # lets alerts print above the prompt line
-                ui = asyncio.create_task(_input_loop(app))
+                ui = asyncio.create_task(
+                    _input_loop(app, voice_bindings(settings.whisper_model, settings.voice_autosend))
+                )
                 poller = asyncio.create_task(_poll_timers(app))
                 done, pending = await asyncio.wait({ui, poller}, return_when=asyncio.FIRST_COMPLETED)
                 for task in pending:
