@@ -12,8 +12,9 @@ Three small changes to the kitchen assistant, following the recipe book
 
 ## 1. Plain-text replies
 - Add to `SYSTEM_PROMPT` in `claude_chat.py`: reply in plain text, no markdown.
-- Safety net in code: before returning the answer, drop `**`/`__` emphasis and leading
+- Safety net in code: before returning the answer, drop `**` emphasis and leading
   `#` heading marks. `- ` lists are left alone (they read fine in a terminal).
+  `__` is not touched: it would mangle code names like `__init__`.
 
 ## 2. `book_find` tool
 - New MCP tool `book_find(name)` in `mcp_server.py`, backed by a `RecipeBook` lookup.
