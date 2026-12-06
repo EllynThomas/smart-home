@@ -210,3 +210,82 @@ async def test_enter_works_during_countdown(monkeypatch):
     monkeypatch.setattr(voice_module, "_countdown", countdown)
     await alt_p(bindings).handler(SimpleNamespace(current_buffer=Buffer()))
     assert seen == {"enter_blocked": False}
+
+
+# -- review fixes ------------------------------------------------------------
+
+
+def test_one_quiet_calibration_chunk_keeps_fan_protection():
+    stop, heard = run([0] + [2000] * 9 + [2100] * 200)  # zero-filled first buffer, then fan
+    assert not heard and stop == round(5.0 / 0.03) - 1
+
+
+def test_single_clatter_is_not_speech():
+    stop, heard = run([50] * 10 + [9000] + [50] * 200)  # a pan set down, then silence
+    assert not heard and stop == round(5.0 / 0.03) - 1
+
+
+def test_alt_p_stop_keeps_audio_even_if_quiet():
+    stop = threading.Event()
+    reads = []
+
+    def read():
+        reads.append(1)
+        if len(reads) == 20:
+            stop.set()
+        return QUIET
+
+    assert listen(read, EndOfSpeech(0.03), stop) == QUIET * 20
+
+
+def test_stop_before_listening_returns_nothing():
+    stop = threading.Event()
+    stop.set()
+    assert listen(lambda: LOUD, EndOfSpeech(0.03), stop) is None
+
+
+async def test_alt_p_during_countdown_cancels_and_records_again(monkeypatch):
+    transcripts = iter(["got chikken", "got chicken"])
+    monkeypatch.setattr(LocalVoice, "transcribe_clip", lambda self, stop: next(transcripts))
+    bindings = voice_bindings()
+    submitted = []
+    buffer = Buffer(accept_handler=lambda b: submitted.append(b.text))
+    event = SimpleNamespace(current_buffer=buffer)
+    redo = {}
+
+    async def countdown(seconds):
+        if not redo:  # first countdown: owner presses Alt+P to redo
+            redo["task"] = asyncio.ensure_future(alt_p(bindings).handler(event))
+            await asyncio.sleep(0)
+
+    monkeypatch.setattr(voice_module, "_countdown", countdown)
+    await alt_p(bindings).handler(event)
+    await redo["task"]
+    assert submitted == ["got chicken"]
+
+
+async def test_type_then_backspace_during_countdown_cancels(monkeypatch):
+    def type_and_undo(b):
+        b.insert_text("x")
+        b.delete_before_cursor()
+
+    press, buffer, submitted = recorder(monkeypatch, during_countdown=type_and_undo)
+    await press()
+    assert submitted == [] and buffer.text == "got chicken"
+
+
+async def test_quitting_while_recording_stops_the_microphone(monkeypatch):
+    seen = {}
+
+    def transcribe(self, stop):
+        seen["stop"] = stop
+        stop.wait(timeout=2)
+        return "too late"
+
+    monkeypatch.setattr(LocalVoice, "transcribe_clip", transcribe)
+    bindings = voice_bindings()
+    task = asyncio.ensure_future(alt_p(bindings).handler(SimpleNamespace(current_buffer=Buffer())))
+    await asyncio.sleep(0.05)
+    task.cancel()
+    await asyncio.sleep(0.05)
+    assert seen["stop"].is_set()

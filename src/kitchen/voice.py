@@ -21,6 +21,7 @@ NO_SPEECH_S = 5.0
 MAX_S = 15.0
 SPEECH_RATIO = 3.0  # speech is this many times louder than the room...
 SPEECH_FLOOR = 300.0  # ...and never quieter than this (for a silent room)
+SPEECH_START_CHUNKS = 3  # ~90 ms of loudness: a pan clatter is not talking
 AUTOSEND_S = 2.0  # hands-free: a draft sends itself unless you touch the keyboard
 
 
@@ -47,21 +48,32 @@ class EndOfSpeech:
         self._no_speech = chunks(NO_SPEECH_S)
         self._max = chunks(MAX_S)
         self._count = 0
+        self._loud_run = 0
         self._quiet_run = 0
-        self._background: float | None = None
+        self._calibration: list[float] = []
+        self._threshold = SPEECH_FLOOR
         self.heard_speech = False
 
     def feed(self, level: float) -> bool:
         """True when listening should stop."""
         self._count += 1
         if self._count <= self._calibrate:
-            # The quietest moment, not the average: talking straight away
-            # mustn't make the room seem loud.
-            self._background = level if self._background is None else min(self._background, level)
-        elif level >= max(SPEECH_FLOOR, SPEECH_RATIO * (self._background or 0.0)):
-            self.heard_speech = True
-            self._quiet_run = 0
+            self._calibration.append(level)
+            if self._count == self._calibrate:
+                # A quiet moment, not the average: talking straight away mustn't
+                # make the room seem loud. The second quietest, so one silent
+                # start-up buffer doesn't make a running fan count as talking.
+                quiet = sorted(self._calibration)
+                background = quiet[1] if len(quiet) > 1 else quiet[0]
+                self._threshold = max(SPEECH_FLOOR, SPEECH_RATIO * background)
+        elif level >= self._threshold:
+            self._loud_run += 1
+            if self._loud_run >= SPEECH_START_CHUNKS:
+                self.heard_speech = True
+            if self.heard_speech:
+                self._quiet_run = 0
         else:
+            self._loud_run = 0
             self._quiet_run += 1
         if self.heard_speech and self._quiet_run >= self._silence_end:
             return True
@@ -75,21 +87,25 @@ async def _countdown(seconds: float) -> None:
 
 
 def listen(read_chunk: Callable[[], bytes], end: EndOfSpeech, stop: threading.Event) -> bytes | None:
-    """Read chunks until the owner stops talking or presses Alt+P.
-    None when nothing louder than the room was heard."""
+    """Read chunks until the owner stops talking or presses Alt+P. None when
+    nothing was heard; after Alt+P whatever was heard is kept (Whisper's own
+    voice filter drops real silence)."""
     audio = bytearray()
     while not stop.is_set():
         chunk = read_chunk()
         audio += chunk
         if end.feed(chunk_level(chunk)):
             break
-    return bytes(audio) if end.heard_speech else None
+    if audio and (end.heard_speech or stop.is_set()):
+        return bytes(audio)
+    return None
 
 
 class LocalVoice:
     def __init__(self, model_name: str = "small.en") -> None:
         self.model_name = model_name
         self.model = None
+        self.abandoned = threading.Event()  # the app is quitting: skip transcription
 
     def transcribe_clip(self, stop: threading.Event) -> str:
         import sounddevice as sd
@@ -111,7 +127,7 @@ class LocalVoice:
 
             print("Listening… (Alt+P to stop)", flush=True)
             audio = listen(read_chunk, EndOfSpeech(CHUNK_S), stop)
-        if audio is None:
+        if audio is None or self.abandoned.is_set():
             return ""
 
         print("Transcribing locally…", flush=True)
@@ -127,8 +143,10 @@ class LocalVoice:
 def voice_bindings(model_name: str = "small.en", autosend: bool = True) -> KeyBindings:
     bindings = KeyBindings()
     voice = LocalVoice(model_name)
-    busy = False
+    busy = False  # recording or transcribing
+    run = 0  # which recording is current, so an older one can't clear `busy`
     stop = threading.Event()
+    cancel_send = None  # set while a draft is counting down to auto-send
 
     @bindings.add("enter", filter=Condition(lambda: busy))
     def wait_for_transcript(event) -> None:
@@ -140,18 +158,23 @@ def voice_bindings(model_name: str = "small.en", autosend: bool = True) -> KeyBi
 
     @bindings.add("escape", "p", filter=Condition(lambda: not busy))
     def transcribe(event):
-        nonlocal busy, stop
+        nonlocal busy, run, stop
         buffer = event.current_buffer
-        if buffer.text:
+        if cancel_send:
+            cancel_send()  # Alt+P during the countdown: drop that draft, record again
+            buffer.reset()
+        elif buffer.text:
             print("Clear the input line before recording.")
             return
 
         busy = True
+        run += 1
         stop = threading.Event()
-        return fill_draft(buffer, stop)
+        voice.abandoned.clear()
+        return fill_draft(buffer, stop, run)
 
-    async def fill_draft(buffer, stop_event: threading.Event) -> None:
-        nonlocal busy
+    async def fill_draft(buffer, stop_event: threading.Event, my_run: int) -> None:
+        nonlocal busy, cancel_send
         try:
             text = await asyncio.to_thread(voice.transcribe_clip, stop_event)
             if not text:
@@ -159,19 +182,45 @@ def voice_bindings(model_name: str = "small.en", autosend: bool = True) -> KeyBi
             elif not buffer.text:
                 buffer.insert_text(text)
                 if autosend:
-                    busy = False  # recording is over: Enter sends now, Alt+P starts afresh
-                    print(f"Sending in {AUTOSEND_S:g} s — press any key to edit.", flush=True)
-                    await _countdown(AUTOSEND_S)
-                    # Any edit or cursor move means "let me fix it": keep the draft.
-                    if buffer.text == text and buffer.cursor_position == len(text):
-                        buffer.validate_and_handle()
+                    busy = False  # recording is over: Enter sends now, Alt+P redoes
+                    await _send_unless_touched(buffer)
             else:
                 print("Voice transcript discarded because the input line was edited.")
+        except asyncio.CancelledError:
+            # The prompt closed (Enter, quit): free the microphone thread now.
+            stop_event.set()
+            voice.abandoned.set()
+            raise
         except ModuleNotFoundError:
             print("Voice needs the optional packages. Start with 'uv run --python 3.12 --extra voice kitchen'.")
         except Exception as error:
             print(f"Voice recording or transcription failed: {error}")
         finally:
-            busy = False
+            if run == my_run:
+                busy = False
+
+    async def _send_unless_touched(buffer) -> None:
+        """Any key that edits the draft or moves the cursor (even typing then
+        deleting), or Alt+P, cancels the auto-send."""
+        nonlocal cancel_send
+        touched = False
+
+        def touch(*_) -> None:
+            nonlocal touched
+            touched = True
+
+        buffer.on_text_changed += touch
+        buffer.on_cursor_position_changed += touch
+        cancel_send = touch
+        print(f"Sending in {AUTOSEND_S:g} s — press any key to edit.", flush=True)
+        try:
+            await _countdown(AUTOSEND_S)
+        finally:
+            buffer.on_text_changed -= touch
+            buffer.on_cursor_position_changed -= touch
+            if cancel_send is touch:
+                cancel_send = None
+        if not touched:
+            buffer.validate_and_handle()
 
     return bindings
