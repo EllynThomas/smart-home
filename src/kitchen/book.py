@@ -4,7 +4,7 @@ from dataclasses import dataclass, field
 from datetime import date
 from pathlib import Path
 
-from kitchen.matching import ingredient_words
+from kitchen.matching import ingredient_words, plain_words
 from kitchen.pantry import Connection, normalise
 
 
@@ -151,11 +151,20 @@ class RecipeBook:
     def find_by_name(self, query: str) -> list[BookRecipe]:
         """Recipes whose name has every word of the query, A to Z, matched
         like ingredients (accents, case, plurals). An exact name wins alone."""
-        wanted = ingredient_words(query)
+        # Compare both as typed (plain words) and with ingredient aliases
+        # applied: aliases alone lose words ("oil" -> "vegetable oil",
+        # "self raising flour" -> "flour"), plain words alone miss
+        # "prawn" -> "Shrimp Scampi".
+        wanted = [w for w in (_plain_set(query), ingredient_words(query)) if w]
         if not wanted:
             return []
-        found = [r for r in self.list_all() if wanted <= ingredient_words(r.name)]
-        exact = [r for r in found if ingredient_words(r.name) == wanted]
+        found, exact = [], []
+        for r in self.list_all():
+            have = (_plain_set(r.name), ingredient_words(r.name))
+            if any(w <= h for w, h in zip(wanted, have)):
+                found.append(r)
+            if any(w == h for w, h in zip(wanted, have)):
+                exact.append(r)
         return exact or found
 
     # -- helpers -----------------------------------------------------------
@@ -182,6 +191,10 @@ class RecipeBook:
         ).fetchone()
         if row and row[0] != except_id:
             raise NameClash(name)
+
+
+def _plain_set(name: str) -> frozenset[str]:
+    return frozenset(plain_words(name).split())
 
 
 def _checked(name: str, ingredients: list[Ingredient], method: str):

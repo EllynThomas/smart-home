@@ -184,3 +184,7 @@ async def test_answer_is_plain_text():
 
 def test_system_prompt_asks_for_plain_text():
     assert "plain text" in SYSTEM_PROMPT and "markdown" in SYSTEM_PROMPT
+
+
+def test_plain_text_keeps_maths_and_kwargs():
+    assert plain_text("2**10 = 1024, def f(**kwargs)") == "2**10 = 1024, def f(**kwargs)"

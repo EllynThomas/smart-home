@@ -23,8 +23,10 @@ _CACHE = {"type": "ephemeral"}
 
 def plain_text(text: str) -> str:
     """Safety net for the odd markdown slip: drop **bold** marks and leading
-    # heading marks. '__' is left alone so code names like __init__ survive."""
-    return re.sub(r"^#+\s*", "", text.replace("**", ""), flags=re.MULTILINE)
+    # heading marks. Only paired bold around text is touched, so 2**10 and
+    # **kwargs survive; '__' is left alone so __init__ survives."""
+    text = re.sub(r"(?<![\w*])\*\*(?=\S)(.+?)(?<=\S)\*\*(?![\w*])", r"\1", text)
+    return re.sub(r"^#+\s*", "", text, flags=re.MULTILINE)
 
 
 class TokenMeter:

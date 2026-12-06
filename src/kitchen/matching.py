@@ -58,10 +58,16 @@ def _singular(word: str) -> str:
     return word
 
 
+def plain_words(name: str) -> str:
+    """'Crème Fraîches' -> 'creme fraiche': accents dropped, lower case,
+    singular, but no alternative names applied."""
+    plain = unicodedata.normalize("NFKD", name).encode("ascii", "ignore").decode()
+    return " ".join(_singular(w) for w in re.findall(r"[a-z]+", plain.lower()))
+
+
 def standard_name(name: str) -> str:
     """'Crème Fraîche' -> 'creme fraiche'; 'Scallions' -> 'spring onion'."""
-    plain = unicodedata.normalize("NFKD", name).encode("ascii", "ignore").decode()
-    words = " ".join(_singular(w) for w in re.findall(r"[a-z]+", plain.lower()))
+    words = plain_words(name)
     words = _ALIAS_RE.sub(lambda m: ALIASES[m.group(1)], words)
     if words == "oil":
         return "vegetable oil"

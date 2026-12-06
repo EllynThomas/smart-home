@@ -122,3 +122,17 @@ def test_find_by_name_exact_wins(tmp_path):
     b.add("Lasagne", [Ingredient("pasta")], "Bake.")
     b.add("Veggie Lasagne", [Ingredient("pasta")], "Bake.")
     assert [r.name for r in b.find_by_name("LASAGNE")] == ["Lasagne"]
+
+
+def test_find_by_name_plain_words_still_match(tmp_path):
+    # Ingredient aliases rewrite "oil", "green onion" and "... flour"; a
+    # recipe-name search must still find these by the words the owner sees.
+    b = RecipeBook(tmp_path / "db")
+    b.add("Garlic Oil", [Ingredient("garlic")], "Warm.")
+    b.add("Green Onion Pancakes", [Ingredient("flour")], "Fry.")
+    b.add("Homemade Self Raising Flour", [Ingredient("flour")], "Mix.")
+    b.add("Shrimp Scampi", [Ingredient("shrimp")], "Fry.")
+    assert [r.name for r in b.find_by_name("oil")] == ["Garlic Oil"]
+    assert [r.name for r in b.find_by_name("green")] == ["Green Onion Pancakes"]
+    assert [r.name for r in b.find_by_name("self raising")] == ["Homemade Self Raising Flour"]
+    assert [r.name for r in b.find_by_name("prawn scampi")] == ["Shrimp Scampi"]
