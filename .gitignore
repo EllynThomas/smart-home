@@ -16,6 +16,7 @@ secrets.yaml
 
 # Session memory
 .remember/
+/AGENT-HANDOFF.txt
 
 # Python
 .venv/

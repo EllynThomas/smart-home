@@ -14,8 +14,8 @@ uv sync
 cp .env.example .env    # then put your Anthropic API key in .env
 ```
 
-Without an API key, the plain commands still work; only questions to Claude
-are disabled.
+Without an API key, plain commands still work. Natural-language fridge updates
+and questions to Claude require a key.
 
 ## Run
 
@@ -28,7 +28,8 @@ uv run kitchen
 | Type | Does |
 |---|---|
 | `add milk, eggs and bread` | add items to the fridge list |
-| `remove milk` / `used the eggs` | remove an item |
+| `remove milk` | remove an item without using Claude |
+| `used the eggs` / `got chicken and peppers` | update the fridge list using Claude |
 | `list` / `fridge` / `what's in my fridge` | show the list |
 | `timer 10 min pasta` / `set a timer for 5 minutes` | start a timer (alerts while you're idle) |
 | `timers` / `cancel pasta` | list or cancel timers |
@@ -62,7 +63,7 @@ working if the site changes.
 
 | Variable | Default |
 |---|---|
-| `ANTHROPIC_API_KEY` | none (needed for questions) |
+| `ANTHROPIC_API_KEY` | none (needed for natural-language updates and chat) |
 | `KITCHEN_MODEL` | `claude-haiku-5-5` |
 | `KITCHEN_DB_PATH` | `data/pantry.db` |
 | `KITCHEN_HISTORY_TURNS` | `3` |

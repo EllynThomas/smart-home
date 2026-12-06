@@ -3,7 +3,8 @@ else returns None and goes to Claude.
 
 When in doubt, send it to Claude. A missed command costs a few tokens (Claude
 can still use the kitchen tools); a stolen question does the wrong thing.
-Routing never depends on punctuation, because voice input often has none.
+Routing never needs punctuation, because voice input often has none; a "?"
+can only send a line to Claude, never away from it.
 """
 
 import re
@@ -146,6 +147,8 @@ def route(line: str) -> Command | None:
             return Command("timer", {"amount": m.group("amount"), "unit": m.group("unit"), "name": name})
 
     if m := _TELL.fullmatch(text):
+        if "?" in line:
+            return None
         rest = m.group(1)
         words = set(re.findall(r"[a-z]+", rest))
         if words & (QUESTION_WORDS | REQUEST_WORDS) or rest.endswith(" for") or _about_book(rest):
