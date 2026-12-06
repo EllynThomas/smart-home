@@ -3,7 +3,7 @@
 import copy
 from types import SimpleNamespace as NS
 
-from kitchen.claude_chat import SYSTEM_PROMPT, ClaudeChat, TokenMeter
+from kitchen.claude_chat import SYSTEM_PROMPT, ClaudeChat, TokenMeter, plain_text
 
 TOOLS = [
     {"name": "pantry_list", "description": "Show the list.", "input_schema": {"type": "object", "properties": {}}},
@@ -165,3 +165,21 @@ async def test_other_anthropic_errors_give_friendly_message():
 
 def test_system_prompt_mentions_recipe_book():
     assert "book_add" in SYSTEM_PROMPT and "book_update" in SYSTEM_PROMPT
+
+
+def test_plain_text_strips_bold_and_headings():
+    assert plain_text("## Pancakes\n**Mix** the flour\n- eggs") == "Pancakes\nMix the flour\n- eggs"
+
+
+def test_plain_text_leaves_other_marks():
+    assert plain_text("Call __init__ at gas mark #4") == "Call __init__ at gas mark #4"
+
+
+async def test_answer_is_plain_text():
+    chat, _, _ = make_chat([reply([text("# Tip\n**Salt** the water")])])
+    answer, _ = await chat.ask("tip?")
+    assert answer == "Tip\nSalt the water"
+
+
+def test_system_prompt_asks_for_plain_text():
+    assert "plain text" in SYSTEM_PROMPT and "markdown" in SYSTEM_PROMPT

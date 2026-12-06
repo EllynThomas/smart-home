@@ -1,6 +1,7 @@
 """Questions the router doesn't recognise go to Claude, with the kitchen MCP
 tools offered so Claude can read the fridge list, start timers, etc."""
 
+import re
 from collections.abc import Awaitable, Callable
 
 import anthropic
@@ -11,11 +12,18 @@ SYSTEM_PROMPT = (
     "Use your tools for the fridge list, kitchen timers and recipe ideas. "
     "The owner has a recipe book. To save their own recipe, split each "
     "ingredient into name and amount and call book_add. To change one, read "
-    "it with recipe_details, then call book_update."
+    "it with recipe_details, then call book_update. "
+    "Replies show in a plain terminal: use plain text, no markdown."
 )
 
 MAX_TOOL_ROUNDS = 5
 _CACHE = {"type": "ephemeral"}
+
+
+def plain_text(text: str) -> str:
+    """Safety net for the odd markdown slip: drop **bold** marks and leading
+    # heading marks. '__' is left alone so code names like __init__ survive."""
+    return re.sub(r"^#+\s*", "", text.replace("**", ""), flags=re.MULTILINE)
 
 
 class TokenMeter:
@@ -130,7 +138,7 @@ class ClaudeChat:
     def _final_text(response) -> str:
         if response.stop_reason == "refusal":
             return "Sorry, I can't help with that one."
-        answer = "".join(b.text for b in response.content if b.type == "text").strip()
+        answer = plain_text("".join(b.text for b in response.content if b.type == "text")).strip()
         if answer:
             return answer
         if response.stop_reason == "max_tokens":
