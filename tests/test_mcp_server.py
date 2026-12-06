@@ -177,3 +177,16 @@ async def test_book_find():
         assert many.startswith("Several recipes match:\n1. Mum's Lasagne [book:")
         assert "2. Veggie Lasagne [book:" in many
         assert await link.call("book_find", {"name": "curry"}) == "No recipe called curry in your recipe book."
+
+
+async def test_staples_add_notes_covered():
+    async with KitchenLink() as link:
+        assert await link.call("staples_add", {"items": ["Sunflower oil"]}) == (
+            "Added staples: sunflower oil (already counted as vegetable oil)."
+        )
+        assert await link.call("staples_add", {"items": ["chicken stock", "rice", "self raising flour"]}) == (
+            "Added staples: chicken stock (already counted as stock cubes), rice, "
+            "self raising flour (already counted as plain flour)."
+        )
+        assert await link.call("staples_add", {"items": ["salt"]}) == "Already staples: salt."
+        assert "sunflower oil" in await link.call("staples_list")

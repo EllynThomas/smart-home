@@ -11,6 +11,7 @@ from pydantic import BaseModel
 
 from kitchen.book import BookRecipe, Ingredient, InvalidRecipe, NameClash, RecipeBook, StapleStore
 from kitchen.config import load_settings
+from kitchen.matching import contains
 from kitchen.pantry import PantryStore, normalise
 from kitchen.recipes import MealDB, RecipeServiceError
 from kitchen.suggest import RECIPES_DOWN, suggestions
@@ -308,16 +309,24 @@ def staples_list() -> str:
     return f"Staples (always assumed in the kitchen): {', '.join(staples().list_items())}."
 
 
+def _with_cover(name: str, existing: list[str]) -> str:
+    """'sunflower oil' -> 'sunflower oil (already counted as vegetable oil)'
+    when an existing staple already covers it in recipe matching."""
+    cover = next((s for s in existing if contains(s, name)), None)
+    return f"{name} (already counted as {cover})" if cover else name
+
+
 @mcp.tool()
 def staples_add(items: list[str]) -> str:
     """Add staples."""
+    before = staples().list_items()  # A to Z; names added together don't cover each other
     added = staples().add(items)
     already = [n for n in dict.fromkeys(normalise(i) for i in items) if n and n not in added]
     if not added and not already:
         return "Nothing to add."
     parts = []
     if added:
-        parts.append(f"Added staples: {', '.join(added)}.")
+        parts.append(f"Added staples: {', '.join(_with_cover(n, before) for n in added)}.")
     if already:
         parts.append(f"Already staples: {', '.join(already)}.")
     return " ".join(parts)
