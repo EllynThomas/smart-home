@@ -4,6 +4,7 @@ from dataclasses import dataclass, field
 from datetime import date
 from pathlib import Path
 
+from kitchen.matching import ingredient_words
 from kitchen.pantry import Connection, normalise
 
 
@@ -146,6 +147,16 @@ class RecipeBook:
 
     def list_all(self) -> list[BookRecipe]:
         return self._select("ORDER BY name_key", ())
+
+    def find_by_name(self, query: str) -> list[BookRecipe]:
+        """Recipes whose name has every word of the query, A to Z, matched
+        like ingredients (accents, case, plurals). An exact name wins alone."""
+        wanted = ingredient_words(query)
+        if not wanted:
+            return []
+        found = [r for r in self.list_all() if wanted <= ingredient_words(r.name)]
+        exact = [r for r in found if ingredient_words(r.name) == wanted]
+        return exact or found
 
     # -- helpers -----------------------------------------------------------
 

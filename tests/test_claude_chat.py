@@ -165,6 +165,7 @@ async def test_other_anthropic_errors_give_friendly_message():
 
 def test_system_prompt_mentions_recipe_book():
     assert "book_add" in SYSTEM_PROMPT and "book_update" in SYSTEM_PROMPT
+    assert "book_find" in SYSTEM_PROMPT
 
 
 def test_plain_text_strips_bold_and_headings():

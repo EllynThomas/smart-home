@@ -104,3 +104,21 @@ def test_ids_never_reused_after_delete(tmp_path):
     again = book.add("Colcannon", [Ingredient("cabbage")], "Mash.")
     assert again.id != newest.id
     assert book.get(newest.id) is None
+
+
+def test_find_by_name_loose(tmp_path):
+    b = RecipeBook(tmp_path / "db")
+    b.add("Mum's Lasagne", [Ingredient("pasta")], "Bake.")
+    b.add("Veggie Lasagne", [Ingredient("pasta")], "Bake.")
+    b.add("Crème Brûlée", [Ingredient("cream")], "Set.")
+    assert [r.name for r in b.find_by_name("lasagnes")] == ["Mum's Lasagne", "Veggie Lasagne"]
+    assert [r.name for r in b.find_by_name("creme brulees")] == ["Crème Brûlée"]
+    assert b.find_by_name("  ") == []
+    assert b.find_by_name("curry") == []
+
+
+def test_find_by_name_exact_wins(tmp_path):
+    b = RecipeBook(tmp_path / "db")
+    b.add("Lasagne", [Ingredient("pasta")], "Bake.")
+    b.add("Veggie Lasagne", [Ingredient("pasta")], "Bake.")
+    assert [r.name for r in b.find_by_name("LASAGNE")] == ["Lasagne"]

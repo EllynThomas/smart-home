@@ -279,6 +279,20 @@ def book_list() -> str:
 
 
 @mcp.tool()
+def book_find(name: str) -> str:
+    """Find a book recipe by name; one match gives the full recipe."""
+    found = book().find_by_name(name)
+    if not found:
+        return f"No recipe called {' '.join(name.split())} in your recipe book."
+    if len(found) == 1:
+        recipe = found[0]
+        title, rest = _show(recipe).split("\n", 1)
+        return f"{title} [book:{recipe.id}]\n{rest}"
+    lines = (f"{n}. {r.name} [book:{r.id}]" for n, r in enumerate(found, start=1))
+    return "Several recipes match:\n" + "\n".join(lines)
+
+
+@mcp.tool()
 def book_delete(recipe_id: str) -> str:
     """Delete a book: recipe."""
     recipe = _book_recipe(recipe_id)

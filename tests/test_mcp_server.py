@@ -41,6 +41,7 @@ async def test_claude_tools_shape():
     for tool in tools:
         assert set(tool) == {"name", "description", "input_schema"}
     assert "pantry_add" in names
+    assert "book_find" in names
     assert "timer_check_expired" not in names
 
 
@@ -161,3 +162,18 @@ async def test_recipes_from_pantry_shows_book_with_empty_fridge():
         })
         reply = await link.call("recipes_from_pantry")
     assert reply.startswith("From your recipe book:\n1. Garlic oil [book:")
+
+
+async def test_book_find():
+    async with KitchenLink() as link:
+        for name in ("Mum's Lasagne", "Veggie Lasagne"):
+            await link.call("book_add", {
+                "name": name, "method": "Bake.",
+                "ingredients": [{"name": "pasta", "amount": "200g"}],
+            })
+        one = await link.call("book_find", {"name": "mum lasagne"})
+        assert one.startswith("Mum's Lasagne [book:") and "- 200g pasta" in one and "Method:\nBake." in one
+        many = await link.call("book_find", {"name": "lasagne"})
+        assert many.startswith("Several recipes match:\n1. Mum's Lasagne [book:")
+        assert "2. Veggie Lasagne [book:" in many
+        assert await link.call("book_find", {"name": "curry"}) == "No recipe called curry in your recipe book."
