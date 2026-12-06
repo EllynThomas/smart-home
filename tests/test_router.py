@@ -89,6 +89,20 @@ GOES_TO_CLAUDE = [
     "out of curiosity how do ovens work",
     "finished",
     "got",
+    # contractions lose their apostrophe in routing ("what's" -> "whats")
+    "bought chicken, what's for dinner",
+    "out of interest what's a good dinner",
+    # a request alongside the update goes to chat, which can do both
+    "got chicken set a timer for 10 minutes",
+    "used the milk and set a timer",
+    "got milk and eggs and i want pancakes",
+    "i got home late so make me something quick",
+    # idioms that aren't fridge updates
+    "used to make bread every week",
+    "i used to bake a lot",
+    "im out of ideas for dinner",
+    "threw out my back",
+    "got 10 minutes to cook something",
     "",
     "   ",
 ]

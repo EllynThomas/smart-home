@@ -253,7 +253,7 @@ async def test_tell_remove_missing_item_still_reports():
 
 
 async def test_tell_nothing_found():
-    out = await KitchenApp(FakeLink(), FakeChat(), FakeTeller((FridgeUpdate([], []), "[m]"))).handle("got it")
+    out = await KitchenApp(FakeLink(), FakeChat(), FakeTeller((FridgeUpdate([], []), "[m]"))).handle("got back from the shop")
     assert out == f"{NO_ITEMS}\n[m]"
 
 

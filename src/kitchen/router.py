@@ -37,9 +37,19 @@ _TELL = re.compile(
     r"|ate|threw out|threw away) (.+)"
 )
 # A trigger line with one of these is a question ("got any ideas for dinner").
+# Apostrophes are gone by now, so "what's" arrives as "whats".
 QUESTION_WORDS = {
     "any", "how", "why", "what", "when", "where", "which", "who",
-    "should", "can", "could", "would", "does", "do", "did", "is", "are",
+    "whats", "hows", "whys", "whens", "wheres", "whos",
+    "should", "shall", "will", "can", "could", "would", "does", "do", "did", "is", "are",
+}
+# ...and with one of these it asks for something else too ("got chicken set a
+# timer") or is an idiom ("used to bake", "threw out my back", "out of ideas").
+# Chat still has the fridge tools, so a miss here only costs tokens.
+REQUEST_WORDS = {
+    "to", "it", "i", "me", "my", "that", "this", "if", "so",
+    "set", "timer", "minutes", "make", "cook", "tell", "give", "suggest",
+    "want", "need", "help", "idea", "ideas",
 }
 
 
@@ -138,7 +148,7 @@ def route(line: str) -> Command | None:
     if m := _TELL.fullmatch(text):
         rest = m.group(1)
         words = set(re.findall(r"[a-z]+", rest))
-        if words & QUESTION_WORDS or rest.endswith(" for") or _about_book(rest):
+        if words & (QUESTION_WORDS | REQUEST_WORDS) or rest.endswith(" for") or _about_book(rest):
             return None
         return Command("tell", {"text": line.strip()})
 
