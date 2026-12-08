@@ -297,3 +297,19 @@ def test_make_speaker_without_voice_packages_is_none(monkeypatch):
     monkeypatch.setattr(importlib.util, "find_spec", lambda name: None if name == "piper_tts" else real(name))
     settings = Settings(api_key=None, model="m", db_path=None, history_turns=1, speak="voice")
     assert make_speaker(settings) is None
+
+
+def test_claude_offer_on_its_last_line_is_spoken_too():
+    reply = (
+        "Beef Sunday Roast is a British roast dinner: beef, potatoes, broccoli, carrots and "
+        "homemade Yorkshire puddings.\n\nWant the full method?\n" + METER
+    )
+    assert spoken_line(None, reply) == (
+        "Beef Sunday Roast is a British roast dinner: beef, potatoes, broccoli, carrots and "
+        "homemade Yorkshire puddings. Want the full method?"
+    )
+
+
+def test_only_a_closing_question_is_added():
+    assert spoken_line(None, "Yes, about 20 minutes.\nPreheat to 200C first.") == "Yes, about 20 minutes."
+    assert spoken_line("list", "On your fridge list: milk.\nAnything else?") == "Your fridge has 1 thing: milk."

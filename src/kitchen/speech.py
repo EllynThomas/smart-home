@@ -89,6 +89,10 @@ def spoken_line(kind: str | None, reply: str) -> str:
             line = f"Here's {_ID.sub('', lines[0])}. It's on the screen."
         case "timers":
             line = ", ".join(lines)
+        case None if len(lines) > 1 and lines[-1].endswith("?"):
+            # Claude's closing offer ("Want the full method?") must be heard,
+            # or there's nothing to say "yes" to.
+            return f"{_cap(lines[0])} {_cap(lines[-1])}"
         case _:
             line = lines[0]
     return _cap(line)
