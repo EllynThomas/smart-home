@@ -14,6 +14,7 @@ VOICES_DIR = PROJECT_ROOT / "data" / "voices"
 SLICE_S = 0.1  # audio is written in slices this long, so a stop is near-instant
 
 MAX_SPOKEN = 200  # characters: one breath, not a recipe
+MAX_SENTENCE = 400  # safety net for one runaway sentence
 
 _NUMBERED = re.compile(r"^\s*\d+\.\s+(.*)$")
 _ID = re.compile(r"\s*\[[\w:]+\]\s*$")
@@ -31,15 +32,18 @@ def _lines(reply: str) -> list[str]:
 
 
 def _cap(text: str) -> str:
-    """At most MAX_SPOKEN characters: cut at a sentence end, else a word."""
+    """Whole sentences only: further sentences stop at MAX_SPOKEN characters,
+    but the first is never cut, unless it runs past MAX_SENTENCE (then at a word)."""
     text = " ".join(text.split())
     if len(text) <= MAX_SPOKEN:
         return text
-    head = text[: MAX_SPOKEN + 1]
-    ends = [m.end() for m in _SENTENCE_END.finditer(head)]
-    if ends:
-        return head[: ends[-1]]
-    return head[: head.rfind(" ")].rstrip() if " " in head else head[:MAX_SPOKEN]
+    ends = [m.end() for m in _SENTENCE_END.finditer(text)]
+    within = [e for e in ends if e <= MAX_SPOKEN]
+    end = within[-1] if within else (ends[0] if ends else len(text))
+    if end <= MAX_SENTENCE:
+        return text[:end]
+    head = text[: MAX_SENTENCE + 1]
+    return head[: head.rfind(" ")].rstrip() if " " in head else head[:MAX_SENTENCE]
 
 
 def _plural(n: int, word: str) -> str:

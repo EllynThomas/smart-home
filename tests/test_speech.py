@@ -18,8 +18,16 @@ def test_token_line_alone_says_nothing():
 def test_long_line_cut_at_sentence_then_word():
     one = "Short start. " + "word " * 80
     assert spoken_line(None, one) == "Short start."
-    out = spoken_line(None, "word " * 80)
-    assert len(out) <= MAX_SPOKEN and out.endswith("word") and "  " not in out
+    out = spoken_line(None, "word " * 100)  # no sentence end at all: safety cut
+    assert len(out) <= 400 and out.endswith("word") and "  " not in out
+
+
+def test_one_long_sentence_is_spoken_whole():
+    sentence = ("Here's what you can make now: Runner Bean Mash, Beef Sunday Roast, Cream Cheese Tart, "
+                "Kaspressknodel (Cheese Dumplings), and Chicken Alfredo Primavera, plus Cheese Toast "
+                "from your book if you pick up bread and cheddar.")
+    assert len(sentence) > MAX_SPOKEN
+    assert spoken_line(None, sentence + " Second sentence.") == sentence
 
 
 def test_tell_reply_drops_meter():

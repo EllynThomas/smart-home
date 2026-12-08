@@ -192,3 +192,13 @@ def test_system_prompt_asks_for_a_spoken_first_line():
 
 def test_plain_text_keeps_maths_and_kwargs():
     assert plain_text("2**10 = 1024, def f(**kwargs)") == "2**10 = 1024, def f(**kwargs)"
+
+
+def test_system_prompt_offers_long_details_instead_of_sending_them():
+    assert "Want the full list?" in SYSTEM_PROMPT
+    assert "only if the owner says yes" in SYSTEM_PROMPT
+    assert "at most 3 short sentences" not in SYSTEM_PROMPT
+
+
+def test_system_prompt_says_lists_change_between_messages():
+    assert "change between messages" in SYSTEM_PROMPT

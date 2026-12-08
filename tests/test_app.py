@@ -318,3 +318,47 @@ async def test_timer_tick_without_speaker_or_alert(capsys):
     app = KitchenApp(FakeLink({"timer_check_expired": "eggs"}), None)
     await _timer_tick(app, None)
     assert "eggs" in capsys.readouterr().out
+
+
+# -- Claude hears about plain-command changes ----------------------------------
+
+NOTE = "(Since your last reply, changed outside this chat: "
+
+
+async def test_plain_change_is_told_to_claude_once():
+    link, chat = FakeLink({"pantry_remove": "Removed eggs."}), FakeChat()
+    app = KitchenApp(link, chat)
+    await app.handle("remove eggs")
+    await app.handle("did you remove the eggs")
+    assert chat.asked[-1] == f"{NOTE}Removed eggs.)\ndid you remove the eggs"
+    await app.handle("and the milk")
+    assert chat.asked[-1] == "and the milk"
+
+
+async def test_several_changes_join_and_lookups_are_not_changes():
+    link = FakeLink({"pantry_add": "Added: pasta.", "timer_start": "Started pasta for 10 min."})
+    chat = FakeChat()
+    app = KitchenApp(link, chat)
+    await app.handle("add pasta")
+    await app.handle("list")
+    await app.handle("timer 10 min pasta")
+    await app.handle("what's for tea")
+    assert chat.asked[-1] == f"{NOTE}Added: pasta.; Started pasta for 10 min.)\nwhat's for tea"
+
+
+async def test_only_the_last_ten_changes_are_kept():
+    link, chat = FakeLink({"pantry_add": "Added."}), FakeChat()
+    app = KitchenApp(link, chat)
+    for _ in range(12):
+        await app.handle("add milk")
+    await app.handle("what's for tea")
+    assert chat.asked[-1].count("Added.") == 10
+
+
+async def test_new_forgets_change_notes():
+    link, chat = FakeLink({"pantry_remove": "Removed eggs."}), FakeChat()
+    app = KitchenApp(link, chat)
+    await app.handle("remove eggs")
+    await app.handle("new")
+    await app.handle("what's for tea")
+    assert chat.asked[-1] == "what's for tea"

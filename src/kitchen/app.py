@@ -33,6 +33,13 @@ Tell it what changed (uses Claude, a fraction of a chat):
 Ask Claude to add or change your own recipes.
 Anything else is a question for Claude (shows a token count)."""
 
+# Plain commands that change something Claude might be asked about.
+_CHANGES = {
+    "add", "remove", "tell", "timer", "cancel", "save", "made",
+    "delete_recipe", "staple_add", "staple_remove",
+}
+MAX_CHANGE_NOTES = 10
+
 _RECIPE_ID = re.compile(r"\s*\[([\w:]+)\]\s*$")
 
 # Numbered commands: the tool each one calls with the chosen recipe's id.
@@ -52,6 +59,7 @@ class KitchenApp:
         self.last_results: list[str] = []
         self.last_kind: str | None = None  # what the last line was, for its spoken summary
         self.last_finished = ""  # timer names from the last check, for spoken alerts
+        self.changes: list[str] = []  # plain-command changes Claude hasn't been told about
         self.quitting = False
 
     async def handle_safely(self, line: str) -> str:
@@ -63,6 +71,21 @@ class KitchenApp:
             return f"Sorry, that went wrong: {error}"
 
     async def handle(self, line: str) -> str:
+        reply = await self._dispatch(line)
+        if self.last_kind in _CHANGES and reply:
+            # Claude doesn't see plain commands: remember what changed for it.
+            self.changes = (self.changes + [reply.splitlines()[0]])[-MAX_CHANGE_NOTES:]
+        return reply
+
+    def _with_changes(self, line: str) -> str:
+        """The question for Claude, led by any plain-command changes since its last reply."""
+        if not self.changes:
+            return line
+        note = f"(Since your last reply, changed outside this chat: {'; '.join(self.changes)})"
+        self.changes = []
+        return f"{note}\n{line}"
+
+    async def _dispatch(self, line: str) -> str:
         self.last_kind = None
         if not line.strip():
             return ""
@@ -72,7 +95,7 @@ class KitchenApp:
         if command is None:
             if self.chat is None:
                 return NO_KEY_MESSAGE
-            answer, meter = await self.chat.ask(line)
+            answer, meter = await self.chat.ask(self._with_changes(line))
             return f"{answer}\n{meter}"
 
         args = command.args
@@ -110,6 +133,7 @@ class KitchenApp:
             case "staple_remove":
                 return await self.link.call("staples_remove", {"item": args["item"]})
             case "new":
+                self.changes = []
                 if self.chat:
                     self.chat.reset()
                 return "Started a fresh conversation."
