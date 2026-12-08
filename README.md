@@ -44,6 +44,29 @@ then press **Enter** when ready. Misheard? Press **Alt+P** to drop it and record
 draft instead. The recording stays in memory and speech recognition runs on your
 computer. Submitted natural-language updates still use Claude as usual.
 
+## Spoken replies
+
+Replies to Alt+P commands are spoken, as one short line: "Your fridge has 5
+things, starting with milk, eggs and peppers", "3 ideas. The first is chicken
+curry", or the first sentence of Claude's answer. The full reply stays on
+screen. Timer alerts are spoken too ("Pasta timer is done"), as well as the bell.
+Typed commands stay silent unless `KITCHEN_SPEAK=always`.
+
+Press any key, or Alt+P, to stop it talking. It never talks while the mic is
+open: a timer alert that finishes during a recording rings the bell and is
+spoken once the recording ends.
+
+The voice is [Piper](https://github.com/OHF-Voice/piper1-gpl) and runs offline.
+The first spoken reply downloads it (about 60 MB) into `data/voices/`. If that
+fails, the app stays silent and tells you how to fetch it yourself:
+
+```powershell
+uv run --python 3.12 --extra voice python -m piper_tts.download_voices en_GB-alba-medium --data-dir data/voices
+```
+
+Hear other voices at <https://rhasspy.github.io/piper-samples/> and pick one with
+`KITCHEN_VOICE`.
+
 ## Commands
 
 | Type | Does |
@@ -90,6 +113,8 @@ working if the site changes.
 | `KITCHEN_HISTORY_TURNS` | `3` |
 | `KITCHEN_WHISPER_MODEL` | `small.en` (smaller, e.g. `base.en`, is faster on a Pi) |
 | `KITCHEN_VOICE_AUTOSEND` | `on` (`off` keeps voice transcripts as drafts) |
+| `KITCHEN_SPEAK` | `voice` (speak replies to Alt+P commands; `always`, or `off` for silence) |
+| `KITCHEN_VOICE` | `en_GB-alba-medium` (any Piper voice name) |
 
 ## Development
 
