@@ -195,3 +195,79 @@ def test_close_returns_promptly_while_speaking():
     speaker.close()
     assert time.monotonic() - began < 1
     assert "queued" not in engine.said
+
+
+# --- Piper engine --------------------------------------------------------------
+
+import pytest  # noqa: E402
+
+from kitchen.config import Settings  # noqa: E402
+from kitchen.speech import PiperEngine, make_speaker  # noqa: E402
+
+
+class FakeVoice:
+    def __init__(self):
+        self.texts = []
+
+    def synthesize(self, text):
+        self.texts.append(text)
+        yield "chunk"
+
+
+def fake_engine(tmp_path, monkeypatch, download):
+    engine = PiperEngine("en_GB-alba-medium", tmp_path / "voices", download=download)
+    voice = FakeVoice()
+    played = []
+    monkeypatch.setattr(engine, "_load", lambda path: voice)
+    monkeypatch.setattr(engine, "_play", lambda chunks, stop: played.extend(chunks))
+    return engine, voice, played
+
+
+def test_missing_voice_downloads_once(tmp_path, monkeypatch, capsys):
+    calls = []
+
+    def download(name, folder):
+        calls.append((name, folder))
+        (folder / f"{name}.onnx").write_bytes(b"model")
+
+    engine, voice, played = fake_engine(tmp_path, monkeypatch, download)
+    engine.speak("Pasta timer is done.", threading.Event())
+    engine.speak("Again.", threading.Event())
+    assert calls == [("en_GB-alba-medium", tmp_path / "voices")]
+    assert "Downloading the voice (one time)" in capsys.readouterr().out
+    assert voice.texts == ["Pasta timer is done.", "Again."] and played == ["chunk", "chunk"]
+
+
+def test_present_voice_is_not_downloaded(tmp_path, monkeypatch):
+    (tmp_path / "voices").mkdir()
+    (tmp_path / "voices" / "en_GB-alba-medium.onnx").write_bytes(b"model")
+    engine, voice, _ = fake_engine(tmp_path, monkeypatch, download=lambda *a: pytest.fail("downloaded"))
+    engine.speak("hi", threading.Event())
+    assert voice.texts == ["hi"]
+
+
+def test_download_failure_raises_clear_error_and_does_not_retry(tmp_path, monkeypatch):
+    calls = []
+
+    def download(name, folder):
+        calls.append(name)
+        raise OSError("no internet")
+
+    engine, _, _ = fake_engine(tmp_path, monkeypatch, download)
+    for _ in range(2):
+        with pytest.raises(RuntimeError) as error:
+            engine.speak("hi", threading.Event())
+        assert "python -m piper_tts.download_voices en_GB-alba-medium --data-dir" in str(error.value)
+    assert calls == ["en_GB-alba-medium"]
+
+
+def test_make_speaker_off_is_none():
+    settings = Settings(api_key=None, model="m", db_path=None, history_turns=1, speak="off")
+    assert make_speaker(settings) is None
+
+
+def test_make_speaker_voice_gives_a_speaker():
+    settings = Settings(api_key=None, model="m", db_path=None, history_turns=1, speak="voice")
+    speaker = make_speaker(settings)
+    assert isinstance(speaker, Speaker)
+    speaker.close()

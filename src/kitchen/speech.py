@@ -3,7 +3,14 @@
 import re
 import threading
 from collections import deque
+from collections.abc import Callable, Iterable
+from pathlib import Path
 from typing import Protocol
+
+from kitchen.config import PROJECT_ROOT, Settings
+
+VOICES_DIR = PROJECT_ROOT / "data" / "voices"
+SLICE_S = 0.1  # audio is written in slices this long, so a stop is near-instant
 
 MAX_SPOKEN = 200  # characters: one breath, not a recipe
 
@@ -190,3 +197,90 @@ class Speaker:
                 with self._cond:
                     self._current = None
                     self._cond.notify_all()
+
+
+def _piper_download(name: str, folder: Path) -> None:
+    from piper_tts.download_voices import download_voice
+
+    download_voice(name, folder)
+
+
+class PiperEngine:
+    """Offline Piper voice, downloaded once into data/voices, played with sounddevice."""
+
+    def __init__(
+        self,
+        voice_name: str,
+        voices_dir: Path = VOICES_DIR,
+        download: Callable[[str, Path], None] | None = None,
+    ) -> None:
+        self.voice_name = voice_name
+        self.voices_dir = voices_dir
+        self._download = download or _piper_download
+        self._voice = None
+        self._failed: str | None = None  # a failed download isn't retried every reply
+
+    def speak(self, text: str, stop: threading.Event) -> None:
+        voice = self._ready_voice()
+        self._play(voice.synthesize(text), stop)
+
+    def _ready_voice(self):
+        if self._voice is not None:
+            return self._voice
+        if self._failed:
+            raise RuntimeError(self._failed)
+        model = self.voices_dir / f"{self.voice_name}.onnx"
+        if not model.exists():
+            print("Downloading the voice (one time)…", flush=True)
+            try:
+                self.voices_dir.mkdir(parents=True, exist_ok=True)
+                self._download(self.voice_name, self.voices_dir)
+            except Exception as error:
+                self._failed = (
+                    f"couldn't download the voice {self.voice_name}: {error}. To fetch it by hand: "
+                    f"python -m piper_tts.download_voices {self.voice_name} --data-dir {self.voices_dir}"
+                )
+                raise RuntimeError(self._failed) from error
+        self._voice = self._load(model)
+        return self._voice
+
+    @staticmethod
+    def _load(model: Path):
+        from piper_tts import PiperVoice
+
+        return PiperVoice.load(str(model))
+
+    @staticmethod
+    def _play(chunks: Iterable, stop: threading.Event) -> None:
+        import sounddevice as sd
+
+        stream = None
+        try:
+            for chunk in chunks:
+                if stop.is_set():
+                    return
+                if stream is None:
+                    stream = sd.RawOutputStream(
+                        samplerate=chunk.sample_rate, channels=chunk.sample_channels, dtype="int16"
+                    )
+                    stream.start()
+                audio = chunk.audio_int16_bytes
+                step = int(chunk.sample_rate * SLICE_S) * chunk.sample_width * chunk.sample_channels
+                for start in range(0, len(audio), step):
+                    if stop.is_set():
+                        return
+                    stream.write(audio[start : start + step])
+        finally:
+            if stream is not None:
+                if stop.is_set():
+                    stream.abort()  # drop what's buffered: stop means now
+                else:
+                    stream.stop()  # let the last slice finish playing
+                stream.close()
+
+
+def make_speaker(settings: Settings) -> Speaker | None:
+    """None when speech is off (KITCHEN_SPEAK=off)."""
+    if settings.speak == "off":
+        return None
+    return Speaker(PiperEngine(settings.voice_name))
