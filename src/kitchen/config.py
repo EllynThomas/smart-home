@@ -22,6 +22,11 @@ class Settings:
     history_turns: int
     whisper_model: str = "small.en"
     voice_autosend: bool = True
+    speak: str = "voice"  # off | voice (replies to Alt+P only) | always
+    voice_name: str = "en_GB-alba-medium"
+
+
+_SPEAK_MODES = {"off", "voice", "always"}
 
 
 def load_settings() -> Settings:
@@ -36,4 +41,6 @@ def load_settings() -> Settings:
         history_turns=int(os.getenv("KITCHEN_HISTORY_TURNS", "3")),
         whisper_model=os.getenv("KITCHEN_WHISPER_MODEL", "small.en"),
         voice_autosend=os.getenv("KITCHEN_VOICE_AUTOSEND", "on").strip().lower() not in _OFF,
+        speak=speak if (speak := os.getenv("KITCHEN_SPEAK", "voice").strip().lower()) in _SPEAK_MODES else "voice",
+        voice_name=os.getenv("KITCHEN_VOICE", "en_GB-alba-medium"),
     )

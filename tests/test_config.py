@@ -34,3 +34,15 @@ def test_voice_settings(monkeypatch):
     assert load_settings().voice_autosend is True
     monkeypatch.setenv("KITCHEN_WHISPER_MODEL", "base.en")
     assert load_settings().whisper_model == "base.en"
+
+
+def test_speech_settings(monkeypatch):
+    monkeypatch.delenv("KITCHEN_SPEAK", raising=False)
+    monkeypatch.delenv("KITCHEN_VOICE", raising=False)
+    s = load_settings()
+    assert s.speak == "voice" and s.voice_name == "en_GB-alba-medium"
+    for value, expected in (("Always", "always"), ("off", "off"), ("voice", "voice"), ("loud", "voice")):
+        monkeypatch.setenv("KITCHEN_SPEAK", value)
+        assert load_settings().speak == expected
+    monkeypatch.setenv("KITCHEN_VOICE", "en_GB-cori-medium")
+    assert load_settings().voice_name == "en_GB-cori-medium"

@@ -14,6 +14,8 @@ SYSTEM_PROMPT = (
     "ingredient into name and amount and call book_add. When the owner names "
     "a book recipe, look it up with book_find. To change one, read it with "
     "book_find, then call book_update. "
+    "Start with one short sentence, on its own line, that makes sense read "
+    "aloud by itself and sums up the answer; put any details on the lines after it. "
     "Replies show in a plain terminal: use plain text, no markdown."
 )
 

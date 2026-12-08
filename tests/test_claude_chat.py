@@ -186,5 +186,9 @@ def test_system_prompt_asks_for_plain_text():
     assert "plain text" in SYSTEM_PROMPT and "markdown" in SYSTEM_PROMPT
 
 
+def test_system_prompt_asks_for_a_spoken_first_line():
+    assert "read aloud" in SYSTEM_PROMPT and "own line" in SYSTEM_PROMPT
+
+
 def test_plain_text_keeps_maths_and_kwargs():
     assert plain_text("2**10 = 1024, def f(**kwargs)") == "2**10 = 1024, def f(**kwargs)"
