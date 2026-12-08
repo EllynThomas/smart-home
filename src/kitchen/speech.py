@@ -1,6 +1,9 @@
 """Spoken replies: turn a reply into one short line, and say it out loud."""
 
 import re
+import threading
+from collections import deque
+from typing import Protocol
 
 MAX_SPOKEN = 200  # characters: one breath, not a recipe
 
@@ -88,3 +91,102 @@ def alert_lines(finished: str) -> list[str]:
         said = name if name.lower().startswith("timer") else f"{name} timer"
         out.append(f"{said[0].upper()}{said[1:]} is done.")
     return out
+
+
+class Engine(Protocol):
+    def speak(self, text: str, stop: threading.Event) -> None:
+        """Say text; return early once stop is set. May raise."""
+
+
+class Speaker:
+    """Says one line at a time on a background thread.
+
+    A new reply cuts off the reply being spoken (it's stale now); timer alerts
+    queue behind everything and are never dropped by a reply or a keypress.
+    pause() holds everything while the microphone is open, so the assistant
+    never records its own voice."""
+
+    def __init__(self, engine: Engine) -> None:
+        self._engine = engine
+        self._cond = threading.Condition()
+        self._queue: deque[tuple[str, bool]] = deque()  # (text, is_alert)
+        self._current: tuple[bool, threading.Event] | None = None  # (is_alert, stop)
+        self._paused = self._closed = self._warned = False
+        self._thread = threading.Thread(target=self._run, name="speaker", daemon=True)
+        self._thread.start()
+
+    def say(self, text: str) -> None:
+        """A reply: replaces any reply being said or waiting."""
+        if not text:
+            return
+        with self._cond:
+            if self._current and not self._current[0]:
+                self._current[1].set()
+            self._drop_replies()
+            self._queue.append((text, False))
+            self._cond.notify_all()
+
+    def alert(self, text: str) -> None:
+        with self._cond:
+            self._queue.append((text, True))
+            self._cond.notify_all()
+
+    def stop(self) -> None:
+        """Hush now (a key was pressed). Waiting alerts still play."""
+        with self._cond:
+            self._stop_locked()
+
+    def pause(self) -> None:
+        """The mic is opening: hush, and hold everything until resume()."""
+        with self._cond:
+            self._stop_locked()
+            self._paused = True
+
+    def resume(self) -> None:
+        with self._cond:
+            self._paused = False
+            self._cond.notify_all()
+
+    def close(self) -> None:
+        with self._cond:
+            self._closed = True
+            self._queue.clear()
+            if self._current:
+                self._current[1].set()
+            self._cond.notify_all()
+        self._thread.join(timeout=1)
+
+    def wait_idle(self, timeout: float) -> bool:
+        """True once nothing is playing or waiting (for tests)."""
+        with self._cond:
+            return self._cond.wait_for(lambda: not self._queue and self._current is None, timeout)
+
+    def _stop_locked(self) -> None:
+        if self._current:
+            self._current[1].set()
+        self._drop_replies()
+
+    def _drop_replies(self) -> None:
+        alerts = [item for item in self._queue if item[1]]
+        self._queue.clear()
+        self._queue.extend(alerts)
+
+    def _run(self) -> None:
+        while True:
+            with self._cond:
+                self._cond.wait_for(lambda: self._closed or (self._queue and not self._paused))
+                if self._closed:
+                    return
+                text, is_alert = self._queue.popleft()
+                stop = threading.Event()
+                self._current = (is_alert, stop)
+            try:
+                self._engine.speak(text, stop)
+            except Exception as error:
+                if not self._warned:
+                    self._warned = True
+                    print(f"Speech isn't working ({error}), so replies stay on screen.", flush=True)
+            finally:
+                with self._cond:
+                    self._current = None
+                    self._cond.notify_all()

@@ -55,3 +55,143 @@ def test_timers_list_joined():
 def test_alert_lines():
     assert alert_lines("pasta, timer 2") == ["Pasta timer is done.", "Timer 2 is done."]
     assert alert_lines("") == []
+
+
+# --- Speaker -----------------------------------------------------------------
+
+import threading  # noqa: E402
+import time  # noqa: E402
+
+from kitchen.speech import Speaker  # noqa: E402
+
+
+class FakeEngine:
+    """Records what was said. Lines in `long` keep talking until stopped."""
+
+    def __init__(self, long=(), fail=()):
+        self.said, self.stopped = [], []
+        self.long, self.fail = set(long), set(fail)
+        self.started = {}
+
+    def speak(self, text, stop):
+        self.started.setdefault(text, threading.Event()).set()
+        if text in self.fail:
+            raise RuntimeError("no audio device")
+        if text in self.long:
+            stop.wait(5)
+        if stop.is_set():
+            self.stopped.append(text)
+        else:
+            self.said.append(text)
+
+    def wait_started(self, text):
+        self.started.setdefault(text, threading.Event())
+        assert self.started[text].wait(2), f"{text!r} never started"
+
+
+def make(**kw):
+    engine = FakeEngine(**kw)
+    speaker = Speaker(engine)
+    return engine, speaker
+
+
+def test_say_plays_in_order():
+    engine, speaker = make()
+    speaker.say("a")
+    assert speaker.wait_idle(2)
+    assert engine.said == ["a"]
+    speaker.close()
+
+
+def test_empty_line_says_nothing():
+    engine, speaker = make()
+    speaker.say("")
+    assert speaker.wait_idle(2) and engine.said == [] and engine.started == {}
+    speaker.close()
+
+
+def test_new_reply_interrupts_old_reply():
+    engine, speaker = make(long={"long"})
+    speaker.say("long")
+    engine.wait_started("long")
+    speaker.say("next")
+    assert speaker.wait_idle(2)
+    assert engine.stopped == ["long"] and engine.said == ["next"]
+    speaker.close()
+
+
+def test_reply_does_not_cut_alert():
+    engine, speaker = make(long={"Pasta timer is done."})
+    speaker.alert("Pasta timer is done.")
+    engine.wait_started("Pasta timer is done.")
+    speaker.say("hi")
+    time.sleep(0.1)
+    assert engine.stopped == [] and engine.said == []  # the alert is still talking
+    speaker.close()
+
+
+def test_alert_waits_for_current_reply():
+    engine, speaker = make()
+    speaker.say("a")
+    speaker.alert("b")
+    assert speaker.wait_idle(2)
+    assert engine.said == ["a", "b"]
+    speaker.close()
+
+
+def test_pause_holds_alerts_until_resume():
+    engine, speaker = make()
+    speaker.pause()
+    speaker.alert("x")
+    assert not speaker.wait_idle(0.2)  # held, not played
+    assert engine.said == []
+    speaker.resume()
+    assert speaker.wait_idle(2)
+    assert engine.said == ["x"]
+    speaker.close()
+
+
+def test_pause_interrupts_current_line():
+    engine, speaker = make(long={"long"})
+    speaker.say("long")
+    engine.wait_started("long")
+    speaker.pause()
+    time.sleep(0.1)
+    assert engine.stopped == ["long"]
+    speaker.close()
+
+
+def test_stop_keeps_queued_alerts_drops_replies():
+    engine, speaker = make(long={"long"})
+    speaker.say("long")
+    engine.wait_started("long")
+    speaker.alert("alarm")
+    speaker.stop()
+    assert speaker.wait_idle(2)
+    assert engine.stopped == ["long"] and engine.said == ["alarm"]
+    speaker.close()
+
+
+def test_engine_error_prints_once_and_carries_on(capsys):
+    engine, speaker = make(fail={"bad1", "bad2"})
+    speaker.say("bad1")
+    assert speaker.wait_idle(2)
+    speaker.say("bad2")
+    assert speaker.wait_idle(2)
+    speaker.say("good")
+    assert speaker.wait_idle(2)
+    out = capsys.readouterr().out
+    assert out.count("Speech isn't working") == 1 and "no audio device" in out
+    assert engine.said == ["good"]
+    speaker.close()
+
+
+def test_close_returns_promptly_while_speaking():
+    engine, speaker = make(long={"long"})
+    speaker.say("long")
+    speaker.alert("queued")
+    engine.wait_started("long")
+    began = time.monotonic()
+    speaker.close()
+    assert time.monotonic() - began < 1
+    assert "queued" not in engine.said
