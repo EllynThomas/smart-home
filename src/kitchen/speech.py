@@ -1,5 +1,6 @@
 """Spoken replies: turn a reply into one short line, and say it out loud."""
 
+import importlib.util
 import re
 import threading
 from collections import deque
@@ -80,7 +81,7 @@ def spoken_line(kind: str | None, reply: str) -> str:
             line = _listing(lines, "idea")
         case "book":
             line = _listing(lines, "recipe")
-        case "recipe":
+        case "recipe" if len(lines) > 1:  # a one-line reply is an error: say it
             line = f"Here's {_ID.sub('', lines[0])}. It's on the screen."
         case "timers":
             line = ", ".join(lines)
@@ -109,7 +110,8 @@ class Speaker:
     """Says one line at a time on a background thread.
 
     A new reply cuts off the reply being spoken (it's stale now); timer alerts
-    queue behind everything and are never dropped by a reply or a keypress.
+    queue behind everything and are never dropped by a reply. A keypress
+    (stop) hushes whatever is playing, but waiting alerts still play.
     pause() holds everything while the microphone is open, so the assistant
     never records its own voice."""
 
@@ -280,7 +282,10 @@ class PiperEngine:
 
 
 def make_speaker(settings: Settings) -> Speaker | None:
-    """None when speech is off (KITCHEN_SPEAK=off)."""
+    """None when speech is off (KITCHEN_SPEAK=off) or the voice packages
+    aren't installed (started without --extra voice): stay quietly silent."""
     if settings.speak == "off":
+        return None
+    if any(importlib.util.find_spec(name) is None for name in ("piper_tts", "sounddevice")):
         return None
     return Speaker(PiperEngine(settings.voice_name))

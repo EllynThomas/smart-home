@@ -203,17 +203,24 @@ def voice_bindings(
 
     async def fill_draft(buffer, stop_event: threading.Event, my_run: int) -> None:
         nonlocal busy, cancel_send
+        resumed = False
+
+        def resume() -> None:
+            """The mic is closed: held alerts may play. Called after the draft
+            goes in, since inserting it is a text change that hushes speech."""
+            nonlocal resumed
+            if speaker and not resumed:
+                resumed = True
+                speaker.resume()
+
         try:
-            try:
-                text = await asyncio.to_thread(voice.transcribe_clip, stop_event)
-            finally:
-                if speaker:
-                    speaker.resume()  # the mic is closed: held alerts may play
+            text = await asyncio.to_thread(voice.transcribe_clip, stop_event)
             if not text:
                 print("No speech recognised. Press Alt+P to try again.")
             elif not buffer.text:
                 buffer.insert_text(text)
                 state.from_voice = True
+                resume()
                 if autosend:
                     busy = False  # recording is over: Enter sends now, Alt+P redoes
                     await _send_unless_touched(buffer)
@@ -229,6 +236,7 @@ def voice_bindings(
         except Exception as error:
             print(f"Voice recording or transcription failed: {error}")
         finally:
+            resume()
             if run == my_run:
                 busy = False
 

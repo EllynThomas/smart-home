@@ -364,3 +364,14 @@ async def test_speech_resumes_even_when_nothing_heard(monkeypatch):
     monkeypatch.setattr(LocalVoice, "transcribe_clip", lambda self, stop: "")
     await alt_p(voice_bindings(autosend=False, speaker=speaker)).handler(SimpleNamespace(current_buffer=Buffer()))
     assert speaker.calls == ["pause", "resume"]
+
+
+async def test_speech_resumes_only_after_the_draft_is_in(monkeypatch):
+    """The draft's own insertion hushes speech (it's a text change); resuming
+    after it means a held timer alert isn't cut off by it."""
+    speaker = FakeSpeaker()
+    monkeypatch.setattr(LocalVoice, "transcribe_clip", lambda self, stop: "got chicken")
+    buffer = Buffer()
+    buffer.on_text_changed += lambda _: speaker.calls.append("text changed")
+    await alt_p(voice_bindings(autosend=False, speaker=speaker)).handler(SimpleNamespace(current_buffer=buffer))
+    assert speaker.calls == ["pause", "text changed", "resume"]

@@ -271,3 +271,21 @@ def test_make_speaker_voice_gives_a_speaker():
     speaker = make_speaker(settings)
     assert isinstance(speaker, Speaker)
     speaker.close()
+
+
+# -- final review fixes ---------------------------------------------------------
+
+
+def test_recipe_error_is_spoken_plainly():
+    msg = "No recipe list yet — type 'recipes' or 'book' first."
+    assert spoken_line("recipe", msg) == msg
+    assert spoken_line("recipe", "Sorry, that went wrong: boom") == "Sorry, that went wrong: boom"
+
+
+def test_make_speaker_without_voice_packages_is_none(monkeypatch):
+    import importlib.util
+
+    real = importlib.util.find_spec
+    monkeypatch.setattr(importlib.util, "find_spec", lambda name: None if name == "piper_tts" else real(name))
+    settings = Settings(api_key=None, model="m", db_path=None, history_turns=1, speak="voice")
+    assert make_speaker(settings) is None
