@@ -19,17 +19,23 @@ and questions to Claude require a key.
 
 ## Run
 
-```sh
-uv run kitchen
-```
-
-## Local voice input
-
-For the optional voice feature, start the app with Python 3.12.
+From the project folder, in PowerShell:
 
 ```powershell
+$env:HF_HOME = Join-Path (Get-Location) 'data/stage3-model-cache'   # where the speech model is saved
+$env:HF_HUB_OFFLINE = '1'                                           # use the saved model, never re-download
 uv run --python 3.12 --extra voice kitchen
 ```
+
+The `$env:` lines last only for that PowerShell window, so run all three each
+time. Optional, before the last line: `$env:KITCHEN_SPEAK = 'always'` to hear
+replies to typed commands too.
+
+Always keep `--python 3.12 --extra voice`, for tests as well
+(`uv run --python 3.12 --extra voice pytest -q`). A plain `uv run` rebuilds
+`.venv` for a different Python without the voice packages, and breaks the app.
+
+## Local voice input
 
 At an empty prompt, press **Alt+P**. The first use downloads the English Whisper
 model. When you see `Listening… (Alt+P to stop)`, say your command. Recording
