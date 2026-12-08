@@ -232,7 +232,7 @@ def voice_bindings(
             voice.abandoned.set()
             raise
         except ModuleNotFoundError:
-            print("Voice needs the optional packages. Start with 'uv run --python 3.12 --extra voice kitchen'.")
+            print("Voice packages are missing. Run 'uv sync' in the project folder, then start with 'uv run kitchen'.")
         except Exception as error:
             print(f"Voice recording or transcription failed: {error}")
         finally:

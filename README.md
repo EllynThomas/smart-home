@@ -24,16 +24,16 @@ From the project folder, in PowerShell:
 ```powershell
 $env:HF_HOME = Join-Path (Get-Location) 'data/stage3-model-cache'   # where the speech model is saved
 $env:HF_HUB_OFFLINE = '1'                                           # use the saved model, never re-download
-uv run --python 3.12 --extra voice kitchen
+uv run kitchen
 ```
 
 The `$env:` lines last only for that PowerShell window, so run all three each
 time. Optional, before the last line: `$env:KITCHEN_SPEAK = 'always'` to hear
 replies to typed commands too.
 
-Always keep `--python 3.12 --extra voice`, for tests as well
-(`uv run --python 3.12 --extra voice pytest -q`). A plain `uv run` rebuilds
-`.venv` for a different Python without the voice packages, and breaks the app.
+The project is pinned to Python 3.12 (`.python-version`) and the voice packages
+are regular dependencies, so a plain `uv run kitchen` / `uv run pytest -q` is
+safe. (The older `uv run --python 3.12 --extra voice kitchen` still works.)
 
 ## Local voice input
 
@@ -67,7 +67,7 @@ The first spoken reply downloads it (about 60 MB) into `data/voices/`. If that
 fails, the app stays silent and tells you how to fetch it yourself:
 
 ```powershell
-uv run --python 3.12 --extra voice python -m piper_tts.download_voices en_GB-alba-medium --data-dir data/voices
+uv run python -m piper_tts.download_voices en_GB-alba-medium --data-dir data/voices
 ```
 
 Hear other voices at <https://rhasspy.github.io/piper-samples/> and pick one with

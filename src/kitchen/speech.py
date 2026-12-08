@@ -293,7 +293,7 @@ class PiperEngine:
 
 def make_speaker(settings: Settings) -> Speaker | None:
     """None when speech is off (KITCHEN_SPEAK=off) or the voice packages
-    aren't installed (started without --extra voice): stay quietly silent."""
+    aren't installed: stay quietly silent."""
     if settings.speak == "off":
         return None
     if any(importlib.util.find_spec(name) is None for name in ("piper_tts", "sounddevice")):

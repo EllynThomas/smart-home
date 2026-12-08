@@ -13,18 +13,19 @@ dependencies = [
     "mcp>=2.3.0",
     "prompt-toolkit>=3.0.53",
     "python-dotenv>=1.2.4",
+    # Voice (speech in and out). Core now, so a plain `uv run kitchen` has it.
+    "av<19", # faster-whisper 1.2 passes an argument removed in PyAV 19.
+    "faster-whisper>=1.2,<2",
+    "piper-tts>=1.3,<2", # offline voice for spoken replies
+    "sounddevice>=0.5,<1",
 ]
 
 [project.scripts]
 kitchen = "kitchen.app:run"
 
 [project.optional-dependencies]
-voice = [
-    "av<19", # faster-whisper 1.2 passes an argument removed in PyAV 19.
-    "faster-whisper>=1.2,<2",
-    "piper-tts>=1.3,<2", # offline voice for spoken replies
-    "sounddevice>=0.5,<1",
-]
+# Kept empty so the older `--extra voice` command still works; voice is core now.
+voice = []
 
 [build-system]
 requires = ["uv_build>=0.13.10,<0.14.0"]

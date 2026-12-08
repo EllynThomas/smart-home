@@ -37,12 +37,12 @@ Photo of the fridge updates the list (image recognition).
 ```powershell
 $env:HF_HOME = Join-Path (Get-Location) 'data/stage3-model-cache'   # Codex's copy of the speech model
 $env:HF_HUB_OFFLINE = '1'                                           # never download it again
-uv run --python 3.12 --extra voice kitchen
+uv run kitchen
 ```
 
 - Settings: `KITCHEN_WHISPER_MODEL` (default `small.en`), `KITCHEN_VOICE_AUTOSEND` (default on).
-- Run tests with the same flags (`uv run --python 3.12 --extra voice pytest -q`).
-  A plain `uv run` re-syncs `.venv` to a different setup and breaks a running app.
+- Run tests with `uv run pytest -q` (Python 3.12 is pinned and voice packages are core since 2026-12-08).
+  Still, avoid `uv sync` while the app is running (Windows locks .venv files).
 - Codex works in this checkout too: read and append `AGENT-HANDOFF.txt` (git-ignored).
 
 ## Small known issues (deferred, none urgent)
