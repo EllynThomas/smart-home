@@ -313,3 +313,7 @@ def test_claude_offer_on_its_last_line_is_spoken_too():
 def test_only_a_closing_question_is_added():
     assert spoken_line(None, "Yes, about 20 minutes.\nPreheat to 200C first.") == "Yes, about 20 minutes."
     assert spoken_line("list", "On your fridge list: milk.\nAnything else?") == "Your fridge has 1 thing: milk."
+
+
+def test_alert_reply_is_spoken_as_alert_lines():
+    assert spoken_line("alert", "⏰ Time's up: pasta, timer 2") == "Pasta timer is done. Timer 2 is done."

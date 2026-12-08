@@ -68,6 +68,12 @@ _FIXED = {
     "new": "new", "help": "help", "quit": "quit", "exit": "quit",
     "book": "book", "recipe book": "book", "my recipes": "book",
     "staples": "staples",
+    # Say the last reply again (no Claude: it never saw plain commands or alerts).
+    # Only whole lines: "what can I cook" is still a question for Claude.
+    "repeat": "repeat", "repeat that": "repeat", "repeat that please": "repeat",
+    "can you repeat that": "repeat", "say that again": "repeat", "say again": "repeat",
+    "what did you say": "repeat", "pardon": "repeat", "pardon me": "repeat",
+    "come again": "repeat", "sorry": "repeat", "what": "repeat",
 }
 
 # "save 3", "i made number 2", "remove recipe 4": act on line N of the last list.

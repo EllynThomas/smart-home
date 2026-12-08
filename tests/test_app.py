@@ -362,3 +362,45 @@ async def test_new_forgets_change_notes():
     await app.handle("new")
     await app.handle("what's for tea")
     assert chat.asked[-1] == "what's for tea"
+
+
+# -- "repeat that" ---------------------------------------------------------------
+
+
+async def test_repeat_gives_the_last_reply_again_as_it_was():
+    link = FakeLink({"pantry_add": "Added: eggs."})
+    app = KitchenApp(link, FakeChat())
+    await app.handle("add eggs")
+    assert await app.handle("what?") == "Added: eggs."
+    assert app.last_kind == "add"  # spoken the same way as the first time
+    assert await app.handle("repeat that") == "Added: eggs."  # repeating a repeat
+
+
+async def test_repeat_after_claude_does_not_ask_claude():
+    chat = FakeChat()
+    app = KitchenApp(FakeLink(), chat)
+    first = await app.handle("how long to boil an egg")
+    assert await app.handle("pardon") == first
+    assert app.last_kind is None and chat.asked == ["how long to boil an egg"]
+
+
+async def test_repeat_with_nothing_said_yet():
+    app = KitchenApp(FakeLink(), None)
+    assert await app.handle("repeat") == "Nothing to repeat yet."
+
+
+async def test_repeat_after_a_timer_alert_repeats_the_alert():
+    app = KitchenApp(FakeLink({"pantry_add": "Added: eggs.", "timer_check_expired": "pasta"}), None)
+    await app.handle("add eggs")
+    await _timer_tick(app, None)
+    assert await app.handle("what?") == "⏰ Time's up: pasta"
+    assert app.last_kind == "alert"
+
+
+async def test_repeat_does_not_count_as_a_change_for_claude():
+    link, chat = FakeLink({"pantry_remove": "Removed eggs."}), FakeChat()
+    app = KitchenApp(link, chat)
+    await app.handle("remove eggs")
+    await app.handle("repeat")
+    await app.handle("what's for tea")
+    assert chat.asked[-1].count("Removed eggs.") == 1

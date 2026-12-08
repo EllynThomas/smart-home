@@ -89,6 +89,8 @@ def spoken_line(kind: str | None, reply: str) -> str:
             line = f"Here's {_ID.sub('', lines[0])}. It's on the screen."
         case "timers":
             line = ", ".join(lines)
+        case "alert":  # "⏰ Time's up: pasta" said again by 'repeat that'
+            line = " ".join(alert_lines(lines[0].split(": ", 1)[-1]))
         case None if len(lines) > 1 and lines[-1].endswith("?"):
             # Claude's closing offer ("Want the full method?") must be heard,
             # or there's nothing to say "yes" to.

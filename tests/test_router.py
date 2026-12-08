@@ -125,3 +125,16 @@ def test_timer_name_drops_article_so_cancel_matches():
     assert route("timer 5 min for the pasta").args["name"] == "pasta"
     assert route("set a timer for 10 minutes for the rice").args["name"] == "rice"
     assert route("cancel the pasta").args["name"] == "pasta"
+
+
+def test_repeat_phrases():
+    for line in ["repeat", "Repeat that.", "say that again", "What did you say?", "pardon",
+                 "Pardon?", "come again", "sorry?", "What?", "what", "can you repeat that",
+                 "repeat that please"]:
+        command = route(line)
+        assert command is not None and command.kind == "repeat", line
+
+
+def test_what_questions_still_go_to_claude():
+    assert route("what can I cook with eggs") is None
+    assert route("sorry, how long for pasta") is None

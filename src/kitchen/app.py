@@ -17,6 +17,7 @@ from kitchen.tell import NO_ITEMS, FridgeTeller
 from kitchen.voice import VoiceState, voice_bindings
 
 NO_KEY_MESSAGE = "No ANTHROPIC_API_KEY set — plain commands still work. Type 'help'."
+NOTHING_TO_REPEAT = "Nothing to repeat yet."
 
 HELP_TEXT = """\
 Plain commands (free, no AI):
@@ -27,6 +28,7 @@ Plain commands (free, no AI):
   recipes / what can I make    recipe 2   (details for result 2)
   book  (your recipe book)     save 2     made 2     remove recipe 2
   staples                      add staple rice       remove staple rice
+  repeat / what?  (say the last reply again)
   new   (forget the chat)      help       quit / exit
 Tell it what changed (uses Claude, a fraction of a chat):
   got chicken and peppers      used the milk / ran out of eggs
@@ -60,6 +62,8 @@ class KitchenApp:
         self.last_kind: str | None = None  # what the last line was, for its spoken summary
         self.last_finished = ""  # timer names from the last check, for spoken alerts
         self.changes: list[str] = []  # plain-command changes Claude hasn't been told about
+        self.last_reply = ""  # what was said last, for "repeat that"
+        self.last_reply_kind: str | None = None
         self.quitting = False
 
     async def handle_safely(self, line: str) -> str:
@@ -72,10 +76,22 @@ class KitchenApp:
 
     async def handle(self, line: str) -> str:
         reply = await self._dispatch(line)
+        if self.last_kind == "repeat":
+            if not self.last_reply:
+                self.last_kind = None
+                return NOTHING_TO_REPEAT
+            self.last_kind = self.last_reply_kind  # so it's spoken as it was
+            return self.last_reply
+        if reply:
+            self.remember(reply, self.last_kind)
         if self.last_kind in _CHANGES and reply:
             # Claude doesn't see plain commands: remember what changed for it.
             self.changes = (self.changes + [reply.splitlines()[0]])[-MAX_CHANGE_NOTES:]
         return reply
+
+    def remember(self, reply: str, kind: str | None) -> None:
+        """The last thing said (a reply or a timer alert), for 'repeat that'."""
+        self.last_reply, self.last_reply_kind = reply, kind
 
     def _with_changes(self, line: str) -> str:
         """The question for Claude, led by any plain-command changes since its last reply."""
@@ -139,6 +155,8 @@ class KitchenApp:
                 return "Started a fresh conversation."
             case "help":
                 return HELP_TEXT
+            case "repeat":
+                return ""  # handle() gives the last reply again
             case "quit":
                 self.quitting = True
                 return "Bye!"
@@ -215,6 +233,7 @@ async def _timer_tick(app: KitchenApp, speaker) -> None:
     """One check: print (with the bell) and speak any timers that finished."""
     if alert := await app.check_timers():
         print(alert + "\a")  # \a rings the terminal bell
+        app.remember(alert, "alert")
         if speaker:
             for line in alert_lines(app.last_finished):
                 speaker.alert(line)
