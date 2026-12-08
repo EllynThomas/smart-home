@@ -8,6 +8,7 @@ import threading
 import wave
 from array import array
 from collections.abc import Callable
+from dataclasses import dataclass
 
 from prompt_toolkit.filters import Condition
 from prompt_toolkit.key_binding import KeyBindings
@@ -146,7 +147,23 @@ class LocalVoice:
             return " ".join(" ".join(segment.text for segment in segments).split())
 
 
-def voice_bindings(model_name: str = "small.en", autosend: bool = True) -> KeyBindings:
+@dataclass
+class VoiceState:
+    """Shared with the input loop: did the current line come from the mic?
+    (Still true if the owner edited the draft before sending.)"""
+
+    from_voice: bool = False
+
+
+def voice_bindings(
+    model_name: str = "small.en",
+    autosend: bool = True,
+    speaker=None,
+    state: VoiceState | None = None,
+) -> KeyBindings:
+    """speaker (optional) is hushed and held while the mic is open, so the
+    assistant never records its own voice."""
+    state = state if state is not None else VoiceState()
     bindings = KeyBindings()
     voice = LocalVoice(model_name)
     busy = False  # recording or transcribing
@@ -180,16 +197,23 @@ def voice_bindings(model_name: str = "small.en", autosend: bool = True) -> KeyBi
         run += 1
         stop = threading.Event()
         voice.abandoned.clear()
+        if speaker:
+            speaker.pause()  # before the mic opens
         return fill_draft(buffer, stop, run)
 
     async def fill_draft(buffer, stop_event: threading.Event, my_run: int) -> None:
         nonlocal busy, cancel_send
         try:
-            text = await asyncio.to_thread(voice.transcribe_clip, stop_event)
+            try:
+                text = await asyncio.to_thread(voice.transcribe_clip, stop_event)
+            finally:
+                if speaker:
+                    speaker.resume()  # the mic is closed: held alerts may play
             if not text:
                 print("No speech recognised. Press Alt+P to try again.")
             elif not buffer.text:
                 buffer.insert_text(text)
+                state.from_voice = True
                 if autosend:
                     busy = False  # recording is over: Enter sends now, Alt+P redoes
                     await _send_unless_touched(buffer)

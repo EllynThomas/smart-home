@@ -272,3 +272,49 @@ async def test_tell_without_key():
 
 async def test_help_mentions_tell():
     assert "got chicken and peppers" in await KitchenApp(FakeLink(), None).handle("help")
+
+
+# -- spoken replies ------------------------------------------------------------
+
+from kitchen.app import _timer_tick, should_speak  # noqa: E402
+
+
+async def test_last_kind_tracks_the_command():
+    app = KitchenApp(FakeLink(), FakeChat())
+    await app.handle("list")
+    assert app.last_kind == "list"
+    await app.handle("how long to boil an egg")
+    assert app.last_kind is None
+
+
+def test_should_speak():
+    assert should_speak("voice", True) is True
+    assert should_speak("voice", False) is False
+    assert should_speak("always", False) is True
+    assert should_speak("off", True) is False
+
+
+class AlertSpeaker:
+    def __init__(self):
+        self.alerts = []
+
+    def alert(self, text):
+        self.alerts.append(text)
+
+
+async def test_timer_alert_goes_to_speaker(capsys):
+    app = KitchenApp(FakeLink({"timer_check_expired": "pasta, timer 2"}), None)
+    speaker = AlertSpeaker()
+    await _timer_tick(app, speaker)
+    out = capsys.readouterr().out
+    assert "Time's up: pasta, timer 2" in out and "\a" in out
+    assert speaker.alerts == ["Pasta timer is done.", "Timer 2 is done."]
+
+
+async def test_timer_tick_without_speaker_or_alert(capsys):
+    app = KitchenApp(FakeLink({"timer_check_expired": ""}), None)
+    await _timer_tick(app, None)
+    assert capsys.readouterr().out == ""
+    app = KitchenApp(FakeLink({"timer_check_expired": "eggs"}), None)
+    await _timer_tick(app, None)
+    assert "eggs" in capsys.readouterr().out

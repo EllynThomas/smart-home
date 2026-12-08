@@ -12,8 +12,9 @@ from kitchen.claude_chat import ClaudeChat
 from kitchen.config import load_settings
 from kitchen.mcp_link import KitchenLink
 from kitchen.router import route
+from kitchen.speech import alert_lines, make_speaker, spoken_line
 from kitchen.tell import NO_ITEMS, FridgeTeller
-from kitchen.voice import voice_bindings
+from kitchen.voice import VoiceState, voice_bindings
 
 NO_KEY_MESSAGE = "No ANTHROPIC_API_KEY set — plain commands still work. Type 'help'."
 
@@ -49,6 +50,8 @@ class KitchenApp:
         self.chat = chat
         self.teller = teller
         self.last_results: list[str] = []
+        self.last_kind: str | None = None  # what the last line was, for its spoken summary
+        self.last_finished = ""  # timer names from the last check, for spoken alerts
         self.quitting = False
 
     async def handle_safely(self, line: str) -> str:
@@ -60,9 +63,12 @@ class KitchenApp:
             return f"Sorry, that went wrong: {error}"
 
     async def handle(self, line: str) -> str:
+        self.last_kind = None
         if not line.strip():
             return ""
         command = route(line)
+        if command is not None:
+            self.last_kind = command.kind
         if command is None:
             if self.chat is None:
                 return NO_KEY_MESSAGE
@@ -153,12 +159,23 @@ class KitchenApp:
 
     async def check_timers(self) -> str | None:
         finished = await self.link.call("timer_check_expired")
+        self.last_finished = finished
         return f"⏰ Time's up: {finished}" if finished else None
 
 
-async def _input_loop(app: KitchenApp, bindings) -> None:
+def should_speak(mode: str, from_voice: bool) -> bool:
+    """KITCHEN_SPEAK: 'always', or 'voice' for lines that came from Alt+P."""
+    return mode == "always" or (mode == "voice" and from_voice)
+
+
+async def _input_loop(app: KitchenApp, bindings, speaker=None, state=None, mode: str = "off") -> None:
+    state = state if state is not None else VoiceState()
     session = PromptSession("kitchen> ", key_bindings=bindings)
+    if speaker:
+        # Typing anything hushes the assistant (timer alerts still play after).
+        session.default_buffer.on_text_changed += lambda _: speaker.stop()
     while not app.quitting:
+        state.from_voice = False
         try:
             line = await session.prompt_async()
         except (EOFError, KeyboardInterrupt):  # Ctrl+D / Ctrl+C
@@ -166,13 +183,23 @@ async def _input_loop(app: KitchenApp, bindings) -> None:
         reply = await app.handle_safely(line)
         if reply:
             print(reply)
+            if speaker and should_speak(mode, state.from_voice):
+                speaker.say(spoken_line(app.last_kind, reply))
 
 
-async def _poll_timers(app: KitchenApp) -> None:
+async def _timer_tick(app: KitchenApp, speaker) -> None:
+    """One check: print (with the bell) and speak any timers that finished."""
+    if alert := await app.check_timers():
+        print(alert + "\a")  # \a rings the terminal bell
+        if speaker:
+            for line in alert_lines(app.last_finished):
+                speaker.alert(line)
+
+
+async def _poll_timers(app: KitchenApp, speaker=None) -> None:
     while True:
         await asyncio.sleep(1)
-        if alert := await app.check_timers():
-            print(alert + "\a")  # \a rings the terminal bell
+        await _timer_tick(app, speaker)
 
 
 async def main() -> int:
@@ -190,18 +217,23 @@ async def main() -> int:
             print("Kitchen assistant ready. Type 'help' for commands.")
             if chat is None:
                 print(NO_KEY_MESSAGE)
-            with patch_stdout():  # lets alerts print above the prompt line
-                ui = asyncio.create_task(
-                    _input_loop(app, voice_bindings(settings.whisper_model, settings.voice_autosend))
-                )
-                poller = asyncio.create_task(_poll_timers(app))
-                done, pending = await asyncio.wait({ui, poller}, return_when=asyncio.FIRST_COMPLETED)
-                for task in pending:
-                    task.cancel()
-                await asyncio.gather(*pending, return_exceptions=True)
-                for task in done:
-                    if error := task.exception():
-                        raise error
+            speaker = make_speaker(settings)
+            state = VoiceState()
+            bindings = voice_bindings(settings.whisper_model, settings.voice_autosend, speaker, state)
+            try:
+                with patch_stdout():  # lets alerts print above the prompt line
+                    ui = asyncio.create_task(_input_loop(app, bindings, speaker, state, settings.speak))
+                    poller = asyncio.create_task(_poll_timers(app, speaker))
+                    done, pending = await asyncio.wait({ui, poller}, return_when=asyncio.FIRST_COMPLETED)
+                    for task in pending:
+                        task.cancel()
+                    await asyncio.gather(*pending, return_exceptions=True)
+                    for task in done:
+                        if error := task.exception():
+                            raise error
+            finally:
+                if speaker:
+                    speaker.close()
     except Exception as error:
         print(f"Kitchen tools stopped unexpectedly — exiting. ({type(error).__name__}: {error})")
         return 1

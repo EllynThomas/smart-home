@@ -312,3 +312,55 @@ async def test_alt_p_while_model_loads_says_so_and_keeps_recording(monkeypatch, 
     await recording
     assert "Still getting ready" in capsys.readouterr().out
     assert seen == {"stopped_early": False} and buffer.text == "got eggs"
+
+
+# -- spoken replies ------------------------------------------------------------
+
+from kitchen.voice import VoiceState  # noqa: E402
+
+
+class FakeSpeaker:
+    def __init__(self):
+        self.calls = []
+
+    def pause(self):
+        self.calls.append("pause")
+
+    def resume(self):
+        self.calls.append("resume")
+
+
+async def test_transcript_marks_state_from_voice(monkeypatch):
+    monkeypatch.setattr(LocalVoice, "transcribe_clip", lambda self, stop: "got chicken")
+    state = VoiceState()
+    assert state.from_voice is False
+    bindings = voice_bindings(autosend=False, state=state)
+    await alt_p(bindings).handler(SimpleNamespace(current_buffer=Buffer()))
+    assert state.from_voice is True
+
+
+async def test_no_transcript_leaves_state_typed(monkeypatch):
+    monkeypatch.setattr(LocalVoice, "transcribe_clip", lambda self, stop: "")
+    state = VoiceState()
+    await alt_p(voice_bindings(autosend=False, state=state)).handler(SimpleNamespace(current_buffer=Buffer()))
+    assert state.from_voice is False
+
+
+async def test_alt_p_pauses_speech_until_transcribed(monkeypatch):
+    speaker = FakeSpeaker()
+
+    def transcribe(self, stop):
+        speaker.calls.append("transcribe")
+        return "got chicken"
+
+    monkeypatch.setattr(LocalVoice, "transcribe_clip", transcribe)
+    bindings = voice_bindings(autosend=False, speaker=speaker)
+    await alt_p(bindings).handler(SimpleNamespace(current_buffer=Buffer()))
+    assert speaker.calls == ["pause", "transcribe", "resume"]
+
+
+async def test_speech_resumes_even_when_nothing_heard(monkeypatch):
+    speaker = FakeSpeaker()
+    monkeypatch.setattr(LocalVoice, "transcribe_clip", lambda self, stop: "")
+    await alt_p(voice_bindings(autosend=False, speaker=speaker)).handler(SimpleNamespace(current_buffer=Buffer()))
+    assert speaker.calls == ["pause", "resume"]
