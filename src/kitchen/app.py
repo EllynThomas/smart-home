@@ -29,6 +29,7 @@ Plain commands (free, no AI):
   book  (your recipe book)     save 2     made 2     remove recipe 2
   staples                      add staple rice       remove staple rice
   repeat / what?  (say the last reply again)
+  tell me more (about 2) / go on   (Claude expands the last reply)
   new   (forget the chat)      help       quit / exit
 Tell it what changed (uses Claude, a fraction of a chat):
   got chicken and peppers      used the milk / ran out of eggs
@@ -157,10 +158,25 @@ class KitchenApp:
                 return HELP_TEXT
             case "repeat":
                 return ""  # handle() gives the last reply again
+            case "more":
+                return await self._more(args["text"])
             case "quit":
                 self.quitting = True
                 return "Bye!"
         return HELP_TEXT
+
+    async def _more(self, text: str) -> str:
+        """'tell me more': Claude expands the last reply. If that came from a
+        plain command (or alert), Claude never saw it, so show it first."""
+        self.last_kind = None  # the answer is Claude's
+        if self.chat is None:
+            return NO_KEY_MESSAGE
+        question = text
+        plain = self.last_reply and self.last_reply_kind is not None
+        if plain and self.last_reply_kind not in _CHANGES:  # changes are already noted
+            question = f"(Your last reply came from a plain command, not this chat:\n{self.last_reply})\n{text}"
+        answer, meter = await self.chat.ask(self._with_changes(question))
+        return f"{answer}\n{meter}"
 
     async def _tell(self, text: str) -> str:
         """'got chicken, used the milk': Claude reads the changes, we apply them."""

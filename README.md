@@ -90,6 +90,7 @@ Hear other voices at <https://rhasspy.github.io/piper-samples/> and pick one wit
 | `remove recipe 2` | delete result 2 from your book |
 | `staples` / `add staple rice` / `remove staple rice` | view or change your staples |
 | `repeat` / `what?` / `pardon` / `say that again` | say the last reply (or timer alert) again, free |
+| `tell me more` / `tell me more about 2` / `go on` / `explain that` | Claude expands the last reply, even one from a plain command like `recipes` |
 | `new` | forget the conversation with Claude |
 | `help` / `quit` | help, exit |
 

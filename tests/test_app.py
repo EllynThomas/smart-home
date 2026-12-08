@@ -404,3 +404,38 @@ async def test_repeat_does_not_count_as_a_change_for_claude():
     await app.handle("repeat")
     await app.handle("what's for tea")
     assert chat.asked[-1].count("Removed eggs.") == 1
+
+
+# -- "tell me more" ----------------------------------------------------------------
+
+
+async def test_more_after_a_plain_command_shows_claude_that_reply():
+    chat = FakeChat()
+    app = KitchenApp(FakeLink({"recipes_from_pantry": RECIPES}), chat)
+    shown = await app.handle("recipes")
+    await app.handle("tell me more about number 2")
+    assert chat.asked[-1] == (
+        f"(Your last reply came from a plain command, not this chat:\n{shown})\ntell me more about number 2"
+    )
+    assert app.last_kind is None  # Claude's answer: spoken as one
+
+
+async def test_more_after_claude_just_asks_claude():
+    chat = FakeChat()
+    app = KitchenApp(FakeLink(), chat)
+    await app.handle("how long to boil an egg")
+    await app.handle("go on")
+    assert chat.asked[-1] == "go on"
+
+
+async def test_more_after_a_change_is_not_told_twice():
+    link, chat = FakeLink({"pantry_remove": "Removed eggs."}), FakeChat()
+    app = KitchenApp(link, chat)
+    await app.handle("remove eggs")
+    await app.handle("tell me more")
+    assert chat.asked[-1].count("Removed eggs.") == 1
+
+
+async def test_more_without_a_key():
+    app = KitchenApp(FakeLink(), None)
+    assert await app.handle("tell me more") == NO_KEY_MESSAGE

@@ -138,3 +138,17 @@ def test_repeat_phrases():
 def test_what_questions_still_go_to_claude():
     assert route("what can I cook with eggs") is None
     assert route("sorry, how long for pasta") is None
+
+
+def test_tell_me_more_phrases():
+    for line in ["Tell me more.", "tell me more", "go on", "more details", "more info",
+                 "expand on that", "explain that", "tell me more about number 2",
+                 "Tell me more about the curry?"]:
+        command = route(line)
+        assert command is not None and command.kind == "more", line
+        assert command.args["text"] == line.strip()
+
+
+def test_more_is_not_stolen_from_other_lines():
+    assert route("what else can I make") is None
+    assert route("explain how to poach an egg") is None

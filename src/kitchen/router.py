@@ -76,6 +76,10 @@ _FIXED = {
     "come again": "repeat", "sorry": "repeat", "what": "repeat",
 }
 
+_MORE = re.compile(
+    r"tell me more(?: about .+)?|go on|more details?|more info(?:rmation)?|expand on that|explain that"
+)
+
 # "save 3", "i made number 2", "remove recipe 4": act on line N of the last list.
 _NUMBERED = [
     # The space before the number is optional: "made1" is a typo, not a question.
@@ -122,6 +126,10 @@ def route(line: str) -> Command | None:
 
     if text in _FIXED:
         return Command(_FIXED[text], {})
+
+    # "tell me more": still Claude, but the app adds the last plain reply.
+    if _MORE.fullmatch(text):
+        return Command("more", {"text": line.strip()})
 
     if m := re.fullmatch(r"recipe ?(?:number )?(\d+)", text):
         return Command("recipe", {"n": int(m.group(1))})
